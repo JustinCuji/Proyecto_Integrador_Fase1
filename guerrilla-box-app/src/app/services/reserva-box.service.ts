@@ -1,20 +1,22 @@
 /* ==========================================================================
    GUERRILLA BOX - APLICACIÓN ANGULAR (FASE I)
    Archivo: src/app/services/reserva-box.service.ts
-   Propósito: Centralizar toda la lógica de negocio del box de CrossFit
-   "Guerrilla Box" (Gualaceo, Ecuador - America/Guayaquil UTC-5):
-   1. Catálogo de clases de 60 minutos (1 hora) y gestión administrativa.
-   2. Bloques horarios fijos: mañana (06:00-10:00) y tarde/noche (16:00-21:00).
-   3. Control de capacidad máxima: 15 cupos/puestos por bloque de 1 hora.
-   4. Cálculo de créditos mensuales:
-      - Descuenta 1 crédito por cada reserva no cancelada.
-      - Descuenta 1 crédito por cada día transcurrido sin reserva.
-      - Bloquea nuevas reservas si los créditos disponibles llegan a 0.
-   5. Estados de reserva: CONFIRMADA, CANCELADA y ATENDIDA.
+   Propósito: Gestionar el catálogo de clases (60 min, máx. 15 cupos),
+   bloques horarios en America/Guayaquil, cupos/puestos, créditos y reservas
+   persistidos en Cloud Firestore con caché reactiva local.
    ========================================================================== */
 
 import { Injectable } from '@angular/core';
+import {
+  collection,
+  doc,
+  getDocs,
+  onSnapshot,
+  setDoc,
+  updateDoc
+} from 'firebase/firestore';
 import { BehaviorSubject, Observable } from 'rxjs';
+import { firestoreDb } from '../firebase.config';
 import {
   BloqueHorario,
   EstadoReserva,
@@ -27,222 +29,280 @@ import { AuthBoxService } from './auth-box.service';
   providedIn: 'root'
 })
 export class ReservaBoxService {
-  // Parámetros fijos de operación de Guerrilla Box
-  public readonly TIMEZONE = 'America/Guayaquil';
-  public readonly CUPOS_POR_CLASE = 15;
   public readonly DURACION_MINUTOS = 60;
+  public readonly CUPOS_POR_CLASE = 15;
+  public readonly ZONA_HORARIA = 'America/Guayaquil';
 
-  // 9 bloques diarios de exactamente 1 hora (4 en la mañana, 5 en la tarde/noche)
+  private readonly STORAGE_SERVICIOS_KEY = 'guerrilla_box_servicios_v1';
+  private readonly STORAGE_RESERVAS_KEY = 'guerrilla_box_reservas_v1';
+
+  private readonly COLECCION_CLASES = 'clases';
+  private readonly COLECCION_RESERVAS = 'reservas';
+
   public readonly BLOQUES_HORARIOS: BloqueHorario[] = [
-    { inicio: '06:00', fin: '07:00', jornada: 'MANANA' },
-    { inicio: '07:00', fin: '08:00', jornada: 'MANANA' },
-    { inicio: '08:00', fin: '09:00', jornada: 'MANANA' },
-    { inicio: '09:00', fin: '10:00', jornada: 'MANANA' },
-    { inicio: '16:00', fin: '17:00', jornada: 'TARDE' },
-    { inicio: '17:00', fin: '18:00', jornada: 'TARDE' },
-    { inicio: '18:00', fin: '19:00', jornada: 'TARDE' },
-    { inicio: '19:00', fin: '20:00', jornada: 'TARDE' },
-    { inicio: '20:00', fin: '21:00', jornada: 'TARDE' }
+    { jornada: 'MAÑANA', inicio: '06:00', fin: '07:00' },
+    { jornada: 'MAÑANA', inicio: '07:00', fin: '08:00' },
+    { jornada: 'MAÑANA', inicio: '08:00', fin: '09:00' },
+    { jornada: 'MAÑANA', inicio: '09:00', fin: '10:00' },
+    { jornada: 'TARDE / NOCHE', inicio: '16:00', fin: '17:00' },
+    { jornada: 'TARDE / NOCHE', inicio: '17:00', fin: '18:00' },
+    { jornada: 'TARDE / NOCHE', inicio: '18:00', fin: '19:00' },
+    { jornada: 'TARDE / NOCHE', inicio: '19:00', fin: '20:00' },
+    { jornada: 'TARDE / NOCHE', inicio: '20:00', fin: '21:00' }
   ];
 
-  // Catálogo inicial de clases ofrecidas en el box
-  private readonly serviciosSubject = new BehaviorSubject<ServicioClase[]>([
+  private readonly serviciosIniciales: ServicioClase[] = [
     {
       id: 'srv-wod',
       nombre: 'CrossFit WOD',
-      descripcion: 'Entrenamiento funcional de alta intensidad con calentamiento, fuerza y WOD del día.',
-      duracionMinutos: 60,
-      cuposMaximos: 15,
+      descripcion:
+        'Entrenamiento funcional de alta intensidad con calentamiento, fuerza y WOD del día.',
+      duracionMinutos: this.DURACION_MINUTOS,
+      cuposMaximos: this.CUPOS_POR_CLASE,
       activo: true
     },
     {
-      id: 'srv-wl',
+      id: 'srv-weightlifting',
       nombre: 'Weightlifting & Técnica',
-      descripcion: 'Enfoque en levantamiento olímpico (Snatch, Clean & Jerk), postura y fuerza.',
-      duracionMinutos: 60,
-      cuposMaximos: 15,
+      descripcion:
+        'Enfoque en levantamiento olímpico (Snatch, Clean & Jerk), postura y fuerza.',
+      duracionMinutos: this.DURACION_MINUTOS,
+      cuposMaximos: this.CUPOS_POR_CLASE,
       activo: true
     },
     {
       id: 'srv-metcon',
       nombre: 'MetCon & Conditioning',
-      descripcion: 'Acondicionamiento metabólico y resistencia cardiovascular por intervalos.',
-      duracionMinutos: 60,
-      cuposMaximos: 15,
+      descripcion:
+        'Acondicionamiento metabólico y resistencia cardiovascular por intervalos.',
+      duracionMinutos: this.DURACION_MINUTOS,
+      cuposMaximos: this.CUPOS_POR_CLASE,
       activo: true
     },
     {
-      id: 'srv-open',
+      id: 'srv-openbox',
       nombre: 'Open Box / Fundamentos',
-      descripcion: 'Práctica guiada de movimientos base, movilidad y técnica individual.',
-      duracionMinutos: 60,
-      cuposMaximos: 15,
+      descripcion:
+        'Práctica guiada de movimientos base, movilidad y técnica individual.',
+      duracionMinutos: this.DURACION_MINUTOS,
+      cuposMaximos: this.CUPOS_POR_CLASE,
       activo: true
     }
-  ]);
+  ];
 
-  // Reservas iniciales de ejemplo en fecha actual de Gualaceo
-  private readonly reservasSubject = new BehaviorSubject<ReservaClase[]>([
-    {
-      id: 'res-101',
-      clienteId: 'usr-1',
-      clienteNombre: 'Juan Pérez',
-      servicioId: 'srv-wod',
-      servicioNombre: 'CrossFit WOD',
-      fecha: this.obtenerFechaHoyGuayaquil(),
-      inicio: '18:00',
-      fin: '19:00',
-      puesto: 'Puesto #01',
-      estado: 'CONFIRMADA'
-    }
-  ]);
+  private readonly serviciosSubject = new BehaviorSubject<ServicioClase[]>(
+    this.cargarServiciosCache()
+  );
+  private readonly reservasSubject = new BehaviorSubject<ReservaClase[]>(
+    this.cargarReservasCache()
+  );
 
   public readonly servicios$: Observable<ServicioClase[]> = this.serviciosSubject.asObservable();
   public readonly reservas$: Observable<ReservaClase[]> = this.reservasSubject.asObservable();
 
   constructor(private readonly authService: AuthBoxService) {
-    // Sincronizamos el saldo de créditos del usuario desde el arranque
     this.recalcularCreditosUsuarioActivo();
+    void this.inicializarSincronizacionFirestore();
   }
 
-  // ------------------------------------------------------------------------
-  // UTILIDADES DE FECHA Y HORARIO (America/Guayaquil, UTC-5)
-  // ------------------------------------------------------------------------
+  private cargarServiciosCache(): ServicioClase[] {
+    try {
+      const raw = localStorage.getItem(this.STORAGE_SERVICIOS_KEY);
+      if (!raw) {
+        return [...this.serviciosIniciales];
+      }
+      const parsed = JSON.parse(raw) as ServicioClase[];
+      return Array.isArray(parsed) && parsed.length > 0
+        ? parsed
+        : [...this.serviciosIniciales];
+    } catch {
+      return [...this.serviciosIniciales];
+    }
+  }
 
-  /**
-   * Obtiene la fecha actual (YYYY-MM-DD) forzada a America/Guayaquil (UTC-5).
-   */
+  private guardarServiciosCache(lista: ServicioClase[]): void {
+    this.serviciosSubject.next(lista);
+    try {
+      localStorage.setItem(this.STORAGE_SERVICIOS_KEY, JSON.stringify(lista));
+    } catch {
+      // Mantiene en memoria si localStorage no está disponible
+    }
+  }
+
+  private cargarReservasCache(): ReservaClase[] {
+    try {
+      const raw = localStorage.getItem(this.STORAGE_RESERVAS_KEY);
+      if (!raw) {
+        return [];
+      }
+      const parsed = JSON.parse(raw) as ReservaClase[];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+
+  private guardarReservasCache(lista: ReservaClase[]): void {
+    this.reservasSubject.next(lista);
+    try {
+      localStorage.setItem(this.STORAGE_RESERVAS_KEY, JSON.stringify(lista));
+    } catch {
+      // Mantiene en memoria si localStorage no está disponible
+    }
+  }
+
+  private async inicializarSincronizacionFirestore(): Promise<void> {
+    try {
+      const clasesCol = collection(firestoreDb, this.COLECCION_CLASES);
+      const snapInicial = await getDocs(clasesCol);
+
+      if (snapInicial.empty) {
+        for (const srv of this.serviciosIniciales) {
+          await setDoc(doc(firestoreDb, this.COLECCION_CLASES, srv.id), srv);
+        }
+      }
+
+      onSnapshot(clasesCol, (snapshot) => {
+        if (snapshot.empty) {
+          return;
+        }
+        const lista = snapshot.docs.map((d) => ({
+          ...(d.data() as ServicioClase),
+          id: (d.data() as ServicioClase).id || d.id
+        }));
+        this.guardarServiciosCache(lista);
+      });
+
+      const reservasCol = collection(firestoreDb, this.COLECCION_RESERVAS);
+      onSnapshot(reservasCol, (snapshot) => {
+        const lista = snapshot.docs.map((d) => ({
+          ...(d.data() as ReservaClase),
+          id: (d.data() as ReservaClase).id || d.id
+        }));
+        this.guardarReservasCache(lista);
+        this.recalcularCreditosUsuarioActivo();
+      });
+    } catch {
+      // Si aún no hay permisos de lectura o no hay conexión, usa la caché local
+    }
+  }
+
   obtenerFechaHoyGuayaquil(): string {
     const partes = new Intl.DateTimeFormat('en-CA', {
-      timeZone: this.TIMEZONE,
+      timeZone: this.ZONA_HORARIA,
       year: 'numeric',
       month: '2-digit',
       day: '2-digit'
     }).formatToParts(new Date());
 
-    const y = partes.find((p) => p.type === 'year')?.value ?? '2026';
-    const m = partes.find((p) => p.type === 'month')?.value ?? '01';
-    const d = partes.find((p) => p.type === 'day')?.value ?? '01';
-    return `${y}-${m}-${d}`;
+    const year = partes.find((p) => p.type === 'year')?.value ?? '2026';
+    const month = partes.find((p) => p.type === 'month')?.value ?? '01';
+    const day = partes.find((p) => p.type === 'day')?.value ?? '01';
+    return `${year}-${month}-${day}`;
   }
 
-  /**
-   * Comprueba si una fecha YYYY-MM-DD es anterior a hoy en Gualaceo.
-   */
   esFechaPasada(fecha: string): boolean {
+    if (!fecha) {
+      return false;
+    }
     return fecha < this.obtenerFechaHoyGuayaquil();
   }
 
-  // ------------------------------------------------------------------------
-  // CONSULTA DE CUPOS (MÁX. 15) Y CRÉDITOS MENSUALES
-  // ------------------------------------------------------------------------
-
-  /**
-   * Devuelve cuántas reservas CONFIRMADA ocupan cupo en una fecha y hora exactas.
-   */
   contarOcupadosEnBloque(fecha: string, inicio: string): number {
     return this.reservasSubject.value.filter(
-      (r) => r.fecha === fecha && r.inicio === inicio && r.estado === 'CONFIRMADA'
+      (r) =>
+        r.fecha === fecha &&
+        r.inicio === inicio &&
+        (r.estado === 'CONFIRMADA' || r.estado === 'ATENDIDA')
     ).length;
   }
 
-  /**
-   * Calcula cuántos cupos quedan disponibles (de 0 a 15) en un bloque horario.
-   */
   obtenerCuposLibres(fecha: string, inicio: string): number {
     const ocupados = this.contarOcupadosEnBloque(fecha, inicio);
     return Math.max(0, this.CUPOS_POR_CLASE - ocupados);
   }
 
-  /**
-   * Busca el primer puesto disponible ("Puesto #01" a "Puesto #15") en el bloque.
-   * Retorna null si los 15 cupos ya están ocupados.
-   */
   private asignarSiguientePuestoLibre(fecha: string, inicio: string): string | null {
-    const ocupados = new Set(
+    const ocupadosSet = new Set(
       this.reservasSubject.value
-        .filter((r) => r.fecha === fecha && r.inicio === inicio && r.estado === 'CONFIRMADA')
+        .filter(
+          (r) =>
+            r.fecha === fecha &&
+            r.inicio === inicio &&
+            (r.estado === 'CONFIRMADA' || r.estado === 'ATENDIDA')
+        )
         .map((r) => r.puesto)
     );
 
     for (let i = 1; i <= this.CUPOS_POR_CLASE; i++) {
       const etiqueta = `Puesto #${String(i).padStart(2, '0')}`;
-      if (!ocupados.has(etiqueta)) {
+      if (!ocupadosSet.has(etiqueta)) {
         return etiqueta;
       }
     }
     return null;
   }
 
-  /**
-   * Recalcula los créditos disponibles del atleta activo:
-   * - 1 crédito descontado por cada reserva suya con estado != CANCELADA.
-   * - 1 crédito descontado por cada día transcurrido sin reserva.
-   */
   recalcularCreditosUsuarioActivo(): void {
     const usuario = this.authService.getUsuarioActual();
-    const consumidos = this.reservasSubject.value.filter(
-      (r) => r.clienteId === usuario.id && r.estado !== 'CANCELADA'
+    const usadas = this.reservasSubject.value.filter(
+      (r) =>
+        r.clienteEmail.toLowerCase() === usuario.email.toLowerCase() &&
+        (r.estado === 'CONFIRMADA' || r.estado === 'ATENDIDA')
     ).length;
 
-    const disponibles = Math.max(
-      0,
-      usuario.creditosMensuales - consumidos - usuario.descuentoDiasSinReserva
-    );
+    const disponibles =
+      usuario.creditosMensuales - usadas - usuario.descuentoDiasSinReserva;
 
-    this.authService.actualizarSaldosCreditos(consumidos, disponibles);
+    void this.authService.actualizarSaldosCreditos(usadas, disponibles);
   }
 
-  // ------------------------------------------------------------------------
-  // OPERACIONES DE RESERVA, CANCELACIÓN Y GESTIÓN ADMIN
-  // ------------------------------------------------------------------------
-
-  /**
-   * Valida todas las reglas de Guerrilla Box y crea una reserva CONFIRMADA.
-   */
-  crearReserva(
+  async crearReserva(
     servicioId: string,
     fecha: string,
     inicio: string
-  ): { ok: boolean; mensaje: string } {
-    this.recalcularCreditosUsuarioActivo();
+  ): Promise<{ ok: boolean; mensaje: string }> {
     const usuario = this.authService.getUsuarioActual();
-    const servicio = this.serviciosSubject.value.find((s) => s.id === servicioId && s.activo);
+    const servicio = this.serviciosSubject.value.find((s) => s.id === servicioId);
     const bloque = this.BLOQUES_HORARIOS.find((b) => b.inicio === inicio);
 
-    if (!servicio || !fecha || !bloque) {
+    if (!servicio || !servicio.activo) {
+      return { ok: false, mensaje: 'La clase seleccionada no está disponible.' };
+    }
+
+    if (!bloque) {
       return {
         ok: false,
-        mensaje: 'Selecciona una clase activa, una fecha válida y un bloque horario permitido.'
+        mensaje: 'Horario fuera de las franjas permitidas (06:00–10:00 o 16:00–21:00).'
       };
     }
 
-    if (this.esFechaPasada(fecha)) {
+    if (!fecha || this.esFechaPasada(fecha)) {
       return {
         ok: false,
-        mensaje: 'No se permiten reservas en fechas pasadas (zona horaria America/Guayaquil).'
+        mensaje: `No se pueden hacer reservas en fechas pasadas (hoy en Guayaquil: ${this.obtenerFechaHoyGuayaquil()}).`
+      };
+    }
+
+    const duplicada = this.reservasSubject.value.some(
+      (r) =>
+        r.clienteEmail.toLowerCase() === usuario.email.toLowerCase() &&
+        r.fecha === fecha &&
+        r.inicio === bloque.inicio &&
+        (r.estado === 'CONFIRMADA' || r.estado === 'ATENDIDA')
+    );
+
+    if (duplicada) {
+      return {
+        ok: false,
+        mensaje: `Ya tienes una reserva activa el ${fecha} en el bloque ${bloque.inicio} – ${bloque.fin}.`
       };
     }
 
     if (usuario.creditosDisponibles <= 0) {
       return {
         ok: false,
-        mensaje: 'No tienes créditos disponibles en tu mensualidad para confirmar la reserva.'
-      };
-    }
-
-    const yaTieneReservaEnBloque = this.reservasSubject.value.some(
-      (r) =>
-        r.clienteId === usuario.id &&
-        r.fecha === fecha &&
-        r.inicio === bloque.inicio &&
-        r.estado === 'CONFIRMADA'
-    );
-
-    if (yaTieneReservaEnBloque) {
-      return {
-        ok: false,
-        mensaje: 'Ya cuentas con una reserva confirmada en este mismo bloque horario.'
+        mensaje: 'No tienes créditos disponibles en tu plan mensual para reservar.'
       };
     }
 
@@ -250,16 +310,17 @@ export class ReservaBoxService {
     if (!puesto) {
       return {
         ok: false,
-        mensaje: 'Este bloque horario ya alcanzó su límite máximo de 15 cupos.'
+        mensaje: `El bloque ${bloque.inicio} – ${bloque.fin} ya alcanzó el máximo de ${this.CUPOS_POR_CLASE} cupos.`
       };
     }
 
     const nuevaReserva: ReservaClase = {
       id: `res-${Date.now()}`,
-      clienteId: usuario.id,
-      clienteNombre: usuario.nombre,
       servicioId: servicio.id,
       servicioNombre: servicio.nombre,
+      clienteId: usuario.id,
+      clienteNombre: usuario.nombre,
+      clienteEmail: usuario.email,
       fecha,
       inicio: bloque.inicio,
       fin: bloque.fin,
@@ -267,65 +328,100 @@ export class ReservaBoxService {
       estado: 'CONFIRMADA'
     };
 
-    this.reservasSubject.next([...this.reservasSubject.value, nuevaReserva]);
+    const actualizadas = [nuevaReserva, ...this.reservasSubject.value];
+    this.guardarReservasCache(actualizadas);
     this.recalcularCreditosUsuarioActivo();
+
+    try {
+      await setDoc(
+        doc(firestoreDb, this.COLECCION_RESERVAS, nuevaReserva.id),
+        nuevaReserva
+      );
+    } catch {
+      // Mantiene la reserva en caché si falla la red
+    }
 
     return {
       ok: true,
-      mensaje: `Reserva CONFIRMADA en ${servicio.nombre} (${fecha} ${bloque.inicio}-${bloque.fin}) · ${puesto}. Se descontó 1 crédito.`
+      mensaje: `Reserva confirmada en ${servicio.nombre} (${fecha} · ${bloque.inicio}–${bloque.fin}) · ${puesto}. Se descontó 1 crédito.`
     };
   }
 
-  /**
-   * Cancela una reserva CONFIRMADA: libera el cupo y reintegra el crédito.
-   */
-  cancelarReserva(reservaId: string): { ok: boolean; mensaje: string } {
+  async cancelarReserva(reservaId: string): Promise<{ ok: boolean; mensaje: string }> {
     const lista = this.reservasSubject.value;
-    const existe = lista.find((r) => r.id === reservaId);
+    const objetivo = lista.find((r) => r.id === reservaId);
 
-    if (!existe || existe.estado !== 'CONFIRMADA') {
+    if (!objetivo) {
+      return { ok: false, mensaje: 'No se encontró la reserva indicada.' };
+    }
+
+    if (objetivo.estado !== 'CONFIRMADA') {
       return {
         ok: false,
-        mensaje: 'Solo se pueden cancelar reservas que estén en estado CONFIRMADA.'
+        mensaje: `Solo se pueden cancelar reservas en estado CONFIRMADA (estado actual: ${objetivo.estado}).`
       };
     }
 
-    const actualizada = lista.map((r) =>
+    const actualizadas = lista.map((r) =>
       r.id === reservaId ? { ...r, estado: 'CANCELADA' as EstadoReserva } : r
     );
 
-    this.reservasSubject.next(actualizada);
+    this.guardarReservasCache(actualizadas);
     this.recalcularCreditosUsuarioActivo();
+
+    try {
+      await updateDoc(doc(firestoreDb, this.COLECCION_RESERVAS, reservaId), {
+        estado: 'CANCELADA'
+      });
+    } catch {
+      // Mantiene en caché si falla la red
+    }
 
     return {
       ok: true,
-      mensaje: 'Reserva CANCELADA: se liberó el puesto y se reintegró el crédito de la reserva.'
+      mensaje: `Reserva ${objetivo.id} cancelada. Se liberó ${objetivo.puesto} y se reintegró 1 crédito.`
     };
   }
 
-  /**
-   * Cambia el estado de una reserva desde administración (ATENDIDA o CANCELADA).
-   */
-  cambiarEstadoDesdeAdmin(
+  async cambiarEstadoDesdeAdmin(
     reservaId: string,
     nuevoEstado: 'ATENDIDA' | 'CANCELADA'
-  ): { ok: boolean; mensaje: string } {
-    const lista = this.reservasSubject.value;
-    const existe = lista.find((r) => r.id === reservaId);
-
-    if (!existe || existe.estado !== 'CONFIRMADA') {
+  ): Promise<{ ok: boolean; mensaje: string }> {
+    if (!this.authService.esAdmin()) {
       return {
         ok: false,
-        mensaje: 'La reserva ya tiene un estado final o no existe.'
+        mensaje: 'Acceso denegado: se requiere rol ADMIN para cambiar el estado de reservas.'
       };
     }
 
-    const actualizada = lista.map((r) =>
+    const lista = this.reservasSubject.value;
+    const objetivo = lista.find((r) => r.id === reservaId);
+
+    if (!objetivo) {
+      return { ok: false, mensaje: 'Reserva no encontrada.' };
+    }
+
+    if (objetivo.estado !== 'CONFIRMADA') {
+      return {
+        ok: false,
+        mensaje: `La reserva ya está en estado ${objetivo.estado}.`
+      };
+    }
+
+    const actualizadas = lista.map((r) =>
       r.id === reservaId ? { ...r, estado: nuevoEstado } : r
     );
 
-    this.reservasSubject.next(actualizada);
+    this.guardarReservasCache(actualizadas);
     this.recalcularCreditosUsuarioActivo();
+
+    try {
+      await updateDoc(doc(firestoreDb, this.COLECCION_RESERVAS, reservaId), {
+        estado: nuevoEstado
+      });
+    } catch {
+      // Mantiene en caché si falla la red
+    }
 
     return {
       ok: true,
@@ -333,21 +429,25 @@ export class ReservaBoxService {
     };
   }
 
-  /**
-   * Permite al administrador registrar una nueva clase de 60 minutos y 15 cupos.
-   */
-  agregarServicio(nombre: string, descripcion: string): { ok: boolean; mensaje: string } {
+  async agregarServicio(
+    nombre: string,
+    descripcion: string
+  ): Promise<{ ok: boolean; mensaje: string }> {
+    if (!this.authService.esAdmin()) {
+      return {
+        ok: false,
+        mensaje: 'Acceso denegado: solo el rol ADMIN puede agregar clases.'
+      };
+    }
+
     const nombreLimpio = nombre.trim();
     const descLimpia = descripcion.trim();
 
     if (!nombreLimpio || !descLimpia) {
-      return {
-        ok: false,
-        mensaje: 'Completa el nombre y la descripción de la clase.'
-      };
+      return { ok: false, mensaje: 'Completa nombre y descripción de la clase.' };
     }
 
-    const nuevo: ServicioClase = {
+    const nuevaClase: ServicioClase = {
       id: `srv-${Date.now()}`,
       nombre: nombreLimpio,
       descripcion: descLimpia,
@@ -356,10 +456,17 @@ export class ReservaBoxService {
       activo: true
     };
 
-    this.serviciosSubject.next([...this.serviciosSubject.value, nuevo]);
+    this.guardarServiciosCache([...this.serviciosSubject.value, nuevaClase]);
+
+    try {
+      await setDoc(doc(firestoreDb, this.COLECCION_CLASES, nuevaClase.id), nuevaClase);
+    } catch {
+      // Mantiene en caché si falla la red
+    }
+
     return {
       ok: true,
-      mensaje: `Clase "${nombreLimpio}" (60 min · 15 cupos) agregada al catálogo.`
+      mensaje: `Clase "${nombreLimpio}" agregada al catálogo (60 min · máx. 15 cupos).`
     };
   }
 }

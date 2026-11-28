@@ -1,8 +1,8 @@
 <!-- ==========================================================================
      GUERRILLA BOX - APLICACIÓN ANGULAR (FASE I)
      Archivo: src/app/app.html
-     Propósito: Plantilla deportiva de box de CrossFit (blanco, negro y rojo)
-     para "Guerrilla Box" (Gualaceo, Ecuador - America/Guayaquil).
+     Propósito: Flujo operativo de cliente (1. Acceso/Registro -> 2. Catálogo
+     -> 3. Horarios -> 4. Reservar), Mis Reservas y Panel ADMIN.
      ========================================================================== -->
 
 <div class="box-shell">
@@ -17,15 +17,22 @@
         <span class="brand-sub">CROSSFIT &amp; ENTRENAMIENTO FUNCIONAL</span>
       </div>
 
-      <!-- Navegación principal entre las vistas de Fase I -->
       <nav class="main-nav" aria-label="Navegación principal">
+        <button
+          type="button"
+          class="nav-btn"
+          [class.is-active]="vistaActual === 'acceso'"
+          (click)="irAVista('acceso')"
+        >
+1. Acceso / Registro
+        </button>
         <button
           type="button"
           class="nav-btn"
           [class.is-active]="vistaActual === 'catalogo'"
           (click)="irAVista('catalogo')"
         >
-          Catálogo
+2. Catálogo
         </button>
         <button
           type="button"
@@ -33,7 +40,7 @@
           [class.is-active]="vistaActual === 'disponibilidad'"
           (click)="irAVista('disponibilidad')"
         >
-          Disponibilidad
+3. Horarios
         </button>
         <button
           type="button"
@@ -41,7 +48,7 @@
           [class.is-active]="vistaActual === 'reservar'"
           (click)="irAVista('reservar')"
         >
-          Reservar
+4. Reservar
         </button>
         <button
           type="button"
@@ -54,14 +61,6 @@
         <button
           type="button"
           class="nav-btn"
-          [class.is-active]="vistaActual === 'acceso'"
-          (click)="irAVista('acceso')"
-        >
-          Acceso / Registro
-        </button>
-        <button
-          type="button"
-          class="nav-btn"
           [class.is-active]="vistaActual === 'admin'"
           (click)="irAVista('admin')"
         >
@@ -70,7 +69,6 @@
       </nav>
     </div>
 
-    <!-- Resumen de sesión y créditos del atleta activo -->
     <div class="status-strip" *ngIf="usuario$ | async as usuario">
       <div class="container status-inner">
         <div class="status-item">
@@ -96,7 +94,6 @@
     </div>
   </header>
 
-  <!-- Banner de retroalimentación de validaciones y acciones -->
   <section class="container" *ngIf="mensajeFeedback" aria-live="polite">
     <div class="alert-box" [class.is-error]="esErrorFeedback" [class.is-ok]="!esErrorFeedback">
       <strong>{{ esErrorFeedback ? 'BLOQUEO / AVISO:' : 'CONFIRMADO:' }}</strong>
@@ -105,15 +102,90 @@
   </section>
 
   <main class="container main-content">
-    <!-- 1. VISTA CATÁLOGO DE CLASES (60 min · máx. 15 cupos) -->
+    <!-- PASO 1: ACCESO Y REGISTRO PÚBLICO -->
+    <section class="panel" *ngIf="vistaActual === 'acceso'">
+      <div class="section-head">
+        <span class="section-kicker">PASO 1 DE 4 · IDENTIFICACIÓN DEL ATLETA</span>
+        <h1>Ingresa o Regístrate en Guerrilla Box</h1>
+        <p class="section-lead">
+          Primero identifica tu cuenta o regístrate como nuevo atleta para ver tus créditos y
+          elegir tu clase del día en Gualaceo.
+        </p>
+      </div>
+
+      <div class="two-cols">
+        <div class="sub-panel">
+          <h2>Ya tengo cuenta / Iniciar sesión</h2>
+          <form class="box-form" [formGroup]="accesoForm" (ngSubmit)="onSubmitAcceso()">
+            <div class="form-row">
+              <label for="loginEmail">Correo electrónico</label>
+              <input id="loginEmail" type="email" class="input-control" formControlName="email" />
+            </div>
+            <div class="form-row">
+              <label for="loginPassword">Contraseña</label>
+              <input
+                id="loginPassword"
+                type="password"
+                class="input-control"
+                formControlName="password"
+                placeholder="Mínimo 6 caracteres"
+              />
+            </div>
+            <div class="form-row">
+              <label for="loginRol">Rol de sesión</label>
+              <select id="loginRol" class="input-control" formControlName="rol">
+                <option value="CLIENTE">CLIENTE</option>
+                <option value="ADMIN">ADMIN</option>
+              </select>
+            </div>
+            <div class="form-actions">
+              <button type="submit" class="btn-primary">Ingresar y ver clases</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="sub-panel">
+          <h2>Soy nuevo / Registro público (rol CLIENTE)</h2>
+          <p class="section-lead">
+            Al activar tu mensualidad inicias automáticamente con <strong>20 créditos</strong> fijos.
+          </p>
+          <form class="box-form" [formGroup]="registroForm" (ngSubmit)="onSubmitRegistro()">
+            <div class="form-row">
+              <label for="regNombre">Nombre completo</label>
+              <input id="regNombre" type="text" class="input-control" formControlName="nombre" />
+            </div>
+            <div class="form-row">
+              <label for="regEmail">Correo electrónico</label>
+              <input id="regEmail" type="email" class="input-control" formControlName="email" />
+            </div>
+            <div class="form-row">
+              <label for="regPassword">Contraseña</label>
+              <input
+                id="regPassword"
+                type="password"
+                class="input-control"
+                formControlName="password"
+                placeholder="Mínimo 6 caracteres"
+              />
+            </div>
+            <div class="form-actions">
+              <button type="submit" class="btn-secondary">Registrarme e ir al catálogo</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- PASO 2: CATÁLOGO DE CLASES -->
     <section class="panel" *ngIf="vistaActual === 'catalogo'">
       <div class="section-head">
-        <span class="section-kicker">PROGRAMACIÓN OFICIAL</span>
+        <span class="section-kicker">PASO 2 DE 4 · ELIGE TU DISCIPLINA</span>
         <h1>Catálogo de Clases — Guerrilla Box</h1>
         <p class="section-lead">
-          Todas las clases tienen duración de <strong>{{ reservaService.DURACION_MINUTOS }} minutos</strong>,
-          capacidad máxima de <strong>{{ reservaService.CUPOS_POR_CLASE }} cupos</strong> y horarios en
-          franjas de mañana (06:00–10:00) y tarde/noche (16:00–21:00).
+          Selecciona la clase que quieres entrenar. Cada bloque dura
+          <strong>{{ reservaService.DURACION_MINUTOS }} minutos</strong> con tope de
+          <strong>{{ reservaService.CUPOS_POR_CLASE }} cupos</strong> en mañana (06:00–10:00) y
+          tarde/noche (16:00–21:00).
         </p>
       </div>
 
@@ -132,25 +204,26 @@
               class="btn-primary"
               (click)="seleccionarClaseParaReservar(srv.id)"
             >
-              Reservar esta clase
+              Elegir clase y ver horarios
             </button>
           </div>
         </article>
       </div>
     </section>
 
-    <!-- 2. VISTA DISPONIBILIDAD POR FECHA Y BLOQUE HORARIO (15 CUPOS) -->
+    <!-- PASO 3: DISPONIBILIDAD POR FECHA Y BLOQUE HORARIO -->
     <section class="panel" *ngIf="vistaActual === 'disponibilidad'">
       <div class="section-head">
-        <span class="section-kicker">CONTROL DE AFORO · 15 CUPOS</span>
-        <h1>Disponibilidad de Cupos por Bloque (1 Hora)</h1>
+        <span class="section-kicker">PASO 3 DE 4 · ELIGE FECHA Y BLOQUE (1 HORA)</span>
+        <h1>Disponibilidad de Cupos en el Box</h1>
         <p class="section-lead">
-          Fecha actual en Gualaceo (America/Guayaquil): <strong>{{ fechaHoy }}</strong>
+          Fecha actual en Gualaceo (America/Guayaquil): <strong>{{ fechaHoy }}</strong>. Revisa los
+          cupos libres de 15 y selecciona tu bloque.
         </p>
       </div>
 
       <div class="filter-bar">
-        <label for="fechaDisp">Seleccionar fecha:</label>
+        <label for="fechaDisp">Fecha:</label>
         <input
           id="fechaDisp"
           type="date"
@@ -158,6 +231,22 @@
           [(ngModel)]="fechaConsulta"
           [ngModelOptions]="{standalone: true}"
         />
+
+        <label for="filtroJornada">Jornada:</label>
+        <select
+          id="filtroJornada"
+          class="input-control"
+          [(ngModel)]="filtroJornada"
+          [ngModelOptions]="{standalone: true}"
+        >
+          <option value="TODAS">Todas (Mañana y Tarde/Noche)</option>
+          <option value="MAÑANA">Mañana (06:00–10:00)</option>
+          <option value="TARDE">Tarde / Noche (16:00–21:00)</option>
+        </select>
+
+        <button type="button" class="btn-secondary btn-sm" (click)="irAVista('catalogo')">
+          ← Cambiar clase
+        </button>
       </div>
 
       <div class="table-wrap">
@@ -172,7 +261,7 @@
             </tr>
           </thead>
           <tbody>
-            <tr *ngFor="let bloque of bloquesHorarios">
+            <tr *ngFor="let bloque of bloquesFiltrados">
               <td><span class="jornada-tag">{{ bloque.jornada }}</span></td>
               <td class="mono-time">{{ bloque.inicio }} – {{ bloque.fin }}</td>
               <td>{{ reservaService.contarOcupadosEnBloque(fechaConsulta, bloque.inicio) }}</td>
@@ -190,7 +279,7 @@
                   [disabled]="reservaService.obtenerCuposLibres(fechaConsulta, bloque.inicio) === 0 || reservaService.esFechaPasada(fechaConsulta)"
                   (click)="seleccionarBloqueParaReservar(fechaConsulta, bloque.inicio)"
                 >
-                  Reservar bloque
+                  Seleccionar bloque
                 </button>
               </td>
             </tr>
@@ -199,14 +288,25 @@
       </div>
     </section>
 
-    <!-- 3. VISTA RESERVAR CLASE -->
+    <!-- PASO 4: RESERVAR CLASE -->
     <section class="panel" *ngIf="vistaActual === 'reservar'">
       <div class="section-head">
-        <span class="section-kicker">ASIGNACIÓN DE PUESTO</span>
-        <h1>Reservar Clase en Guerrilla Box</h1>
+        <span class="section-kicker">PASO 4 DE 4 · CONFIRMACIÓN DE PUESTO</span>
+        <h1>Confirmar Reserva en Guerrilla Box</h1>
         <p class="section-lead">
           Cada reserva confirmada ocupa 1 de los 15 cupos y descuenta <strong>1 crédito</strong>.
-          Cancelar una reserva libera el cupo y reintegra el crédito de esa reserva.
+          Si cancelas, se libera el cupo y se reintegra el crédito de esa reserva.
+        </p>
+      </div>
+
+      <div class="sub-panel admin-create-box" *ngIf="usuario$ | async as usuario">
+        <h2>Resumen de tu reserva</h2>
+        <p class="section-lead">
+          Atleta: <strong>{{ usuario.nombre }}</strong> ·
+          Clase: <strong>{{ obtenerNombreServicio(servicios$ | async, reservaForm.get('servicioId')?.value) }}</strong> ·
+          Fecha: <strong>{{ reservaForm.get('fecha')?.value }}</strong> ·
+          Bloque: <strong>{{ reservaForm.get('inicio')?.value }} – {{ obtenerFinBloque(reservaForm.get('inicio')?.value) }}</strong> ·
+          Créditos actuales: <strong>{{ usuario.creditosDisponibles }}</strong>
         </p>
       </div>
 
@@ -234,13 +334,16 @@
           </select>
         </div>
 
-        <div class="form-actions">
+        <div class="form-actions actions-cell">
           <button type="submit" class="btn-primary">Confirmar reserva</button>
+          <button type="button" class="btn-secondary" (click)="irAVista('disponibilidad')">
+            ← Volver a horarios
+          </button>
         </div>
       </form>
     </section>
 
-    <!-- 4. VISTA MIS RESERVAS Y CRÉDITOS -->
+    <!-- MIS RESERVAS Y CRÉDITOS -->
     <section class="panel" *ngIf="vistaActual === 'mis-reservas'">
       <div class="section-head">
         <span class="section-kicker">HISTORIAL DE SESIONES</span>
@@ -313,64 +416,7 @@
       </div>
     </section>
 
-    <!-- 5. VISTA ACCESO Y REGISTRO PÚBLICO -->
-    <section class="panel" *ngIf="vistaActual === 'acceso'">
-      <div class="section-head">
-        <span class="section-kicker">CUENTAS Y ROLES</span>
-        <h1>Acceso y Registro de Atletas</h1>
-      </div>
-
-      <div class="two-cols">
-        <div class="sub-panel">
-          <h2>Iniciar sesión / Cambiar rol de prueba</h2>
-          <form class="box-form" [formGroup]="accesoForm" (ngSubmit)="onSubmitAcceso()">
-            <div class="form-row">
-              <label for="loginEmail">Correo electrónico</label>
-              <input id="loginEmail" type="email" class="input-control" formControlName="email" />
-            </div>
-            <div class="form-row">
-              <label for="loginRol">Rol de sesión</label>
-              <select id="loginRol" class="input-control" formControlName="rol">
-                <option value="CLIENTE">CLIENTE</option>
-                <option value="ADMIN">ADMIN</option>
-              </select>
-            </div>
-            <div class="form-actions">
-              <button type="submit" class="btn-primary">Ingresar</button>
-            </div>
-          </form>
-        </div>
-
-        <div class="sub-panel">
-          <h2>Registro público (siempre crea rol CLIENTE)</h2>
-          <form class="box-form" [formGroup]="registroForm" (ngSubmit)="onSubmitRegistro()">
-            <div class="form-row">
-              <label for="regNombre">Nombre completo</label>
-              <input id="regNombre" type="text" class="input-control" formControlName="nombre" />
-            </div>
-            <div class="form-row">
-              <label for="regEmail">Correo electrónico</label>
-              <input id="regEmail" type="email" class="input-control" formControlName="email" />
-            </div>
-            <div class="form-row">
-              <label for="regCreditos">Créditos mensuales iniciales</label>
-              <input
-                id="regCreditos"
-                type="number"
-                class="input-control"
-                formControlName="creditosMensuales"
-                min="1"
-              />
-            </div>
-            <div class="form-actions">
-              <button type="submit" class="btn-secondary">Registrar atleta (CLIENTE)</button>
-            </div>
-          </form>
-        </div>
-      </div>
-    </section>
-
-    <!-- 6. VISTA ADMINISTRACIÓN (GESTIÓN DE RESERVAS Y CLASES) -->
+    <!-- ADMINISTRACIÓN -->
     <section class="panel" *ngIf="vistaActual === 'admin'">
       <div class="section-head">
         <span class="section-kicker">GESTIÓN OPERATIVA DEL BOX</span>
@@ -380,31 +426,60 @@
       <div class="alert-box is-error" *ngIf="!authService.esAdmin()">
         <strong>ACCESO RESTRINGIDO:</strong>
         <span>
-          Actualmente estás operando en modo <strong>CLIENTE</strong>. Para ejecutar acciones
-          administrativas (marcar asistencia como <code>ATENDIDA</code> o agregar clases), cambia
-          tu rol a <strong>ADMIN</strong> en la pestaña <em>Acceso / Registro</em>.
+          Estás en modo <strong>CLIENTE</strong>. Cambia tu rol a <strong>ADMIN</strong> en
+          <em>1. Acceso / Registro</em> para administrar clases, mensualidades o asistencia.
         </span>
       </div>
 
       <div *ngIf="authService.esAdmin()">
-        <div class="sub-panel admin-create-box">
-          <h2>Agregar nueva clase al catálogo (60 min · máx. 15 cupos)</h2>
-          <form class="box-form" [formGroup]="nuevaClaseForm" (ngSubmit)="onSubmitNuevaClase()">
-            <div class="form-row">
-              <label for="claseNombre">Nombre de la clase</label>
-              <input id="claseNombre" type="text" class="input-control" formControlName="nombre" />
-            </div>
-            <div class="form-row">
-              <label for="claseDesc">Descripción</label>
-              <input id="claseDesc" type="text" class="input-control" formControlName="descripcion" />
-            </div>
+        <div class="two-cols admin-create-box">
+          <div class="sub-panel">
+            <h2>Agregar nueva clase (60 min · máx. 15 cupos)</h2>
+            <form class="box-form" [formGroup]="nuevaClaseForm" (ngSubmit)="onSubmitNuevaClase()">
+              <div class="form-row">
+                <label for="claseNombre">Nombre de la clase</label>
+                <input id="claseNombre" type="text" class="input-control" formControlName="nombre" />
+              </div>
+              <div class="form-row">
+                <label for="claseDesc">Descripción</label>
+                <input id="claseDesc" type="text" class="input-control" formControlName="descripcion" />
+              </div>
+              <div class="form-actions">
+                <button type="submit" class="btn-primary">Agregar clase</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="sub-panel">
+            <h2>Renovación de plan mensual (20 créditos)</h2>
+            <p class="section-lead">
+              Restaura o renueva el plan mensual de <strong>20 créditos</strong> para el atleta activo
+              al iniciar un nuevo ciclo de pago en el box.
+            </p>
             <div class="form-actions">
-              <button type="submit" class="btn-primary">Agregar clase</button>
+              <button type="button" class="btn-secondary" (click)="onRenovarPlanAdmin()">
+                Renovar plan de 20 créditos
+              </button>
             </div>
-          </form>
+          </div>
         </div>
 
-        <h2 class="admin-table-title">Control de asistencia y estados de reservas</h2>
+        <div class="filter-bar">
+          <h2 class="admin-table-title">Control de asistencia y reservas</h2>
+          <label for="filtroEstadoAdmin">Estado:</label>
+          <select
+            id="filtroEstadoAdmin"
+            class="input-control"
+            [(ngModel)]="filtroEstadoAdmin"
+            [ngModelOptions]="{standalone: true}"
+          >
+            <option value="TODAS">Todas</option>
+            <option value="CONFIRMADA">CONFIRMADA</option>
+            <option value="ATENDIDA">ATENDIDA</option>
+            <option value="CANCELADA">CANCELADA</option>
+          </select>
+        </div>
+
         <div class="table-wrap">
           <table class="box-table" *ngIf="reservas$ | async as reservas">
             <thead>
@@ -419,7 +494,7 @@
               </tr>
             </thead>
             <tbody>
-              <tr *ngFor="let r of reservas">
+              <tr *ngFor="let r of filtrarReservasAdmin(reservas)">
                 <td><strong>{{ r.clienteNombre }}</strong></td>
                 <td>{{ r.servicioNombre }}</td>
                 <td class="mono-time">{{ r.fecha }}</td>

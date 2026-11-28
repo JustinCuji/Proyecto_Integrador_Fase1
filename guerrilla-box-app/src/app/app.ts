@@ -1,9 +1,8 @@
 /* ==========================================================================
    GUERRILLA BOX - APLICACIÓN ANGULAR (FASE I)
    Archivo: src/app/app.ts
-   Propósito: Componente raíz que coordina la navegación entre vistas,
-   el estado de sesión/rol, los formularios reactivos de reserva, acceso y
-   administración, y la sincronización con ReservaBoxService y AuthBoxService.
+   Propósito: Componente raíz con flujo real de cliente (1. Acceso/Registro
+   -> 2. Catálogo -> 3. Horarios -> 4. Reservar), Mis Reservas y Administración.
    ========================================================================== */
 
 import { Component, OnInit } from '@angular/core';
@@ -27,12 +26,15 @@ import { AuthBoxService } from './services/auth-box.service';
 import { ReservaBoxService } from './services/reserva-box.service';
 
 type VistaActiva =
+  | 'acceso'
   | 'catalogo'
   | 'disponibilidad'
   | 'reservar'
   | 'mis-reservas'
-  | 'acceso'
   | 'admin';
+
+type FiltroJornada = 'TODAS' | 'MAÑANA' | 'TARDE';
+type FiltroEstadoAdmin = 'TODAS' | 'CONFIRMADA' | 'ATENDIDA' | 'CANCELADA';
 
 @Component({
   selector: 'app-root',
@@ -42,7 +44,7 @@ type VistaActiva =
   styleUrl: './app.css'
 })
 export class App implements OnInit {
-  public vistaActual: VistaActiva = 'catalogo';
+  public vistaActual: VistaActiva = 'acceso';
   public mensajeFeedback = '';
   public esErrorFeedback = false;
 
@@ -53,6 +55,8 @@ export class App implements OnInit {
   public readonly fechaHoy: string;
 
   public fechaConsulta: string;
+  public filtroJornada: FiltroJornada = 'TODAS';
+  public filtroEstadoAdmin: FiltroEstadoAdmin = 'TODAS';
   public servicioSeleccionadoId = 'srv-wod';
 
   public reservaForm!: FormGroup;
@@ -74,68 +78,80 @@ export class App implements OnInit {
   }
 
   ngOnInit(): void {
-    // Formulario de reserva de clase (bloque de 1 hora, máx. 15 cupos, descuenta 1 crédito)
     this.reservaForm = this.fb.group({
       servicioId: ['srv-wod', Validators.required],
       fecha: [this.fechaHoy, Validators.required],
       inicio: ['18:00', Validators.required]
     });
 
-    // Formulario de acceso y cambio de rol (CLIENTE / ADMIN)
     this.accesoForm = this.fb.group({
       email: ['atleta@guerrillabox.ec', [Validators.required, Validators.email]],
+      password: ['', [Validators.required, Validators.minLength(6)]],
       rol: ['CLIENTE' as RolUsuario, Validators.required]
     });
 
-    // Formulario de registro público (siempre asigna rol CLIENTE)
     this.registroForm = this.fb.group({
       nombre: ['', [Validators.required, Validators.minLength(2)]],
       email: ['', [Validators.required, Validators.email]],
-      creditosMensuales: [20, [Validators.required, Validators.min(1)]]
+      password: ['', [Validators.required, Validators.minLength(6)]]
     });
 
-    // Formulario administrativo para agregar clases de 60 min / 15 cupos
     this.nuevaClaseForm = this.fb.group({
       nombre: ['', [Validators.required, Validators.minLength(3)]],
       descripcion: ['', [Validators.required, Validators.minLength(5)]]
     });
   }
 
-  /**
-   * Cambia la vista activa y limpia mensajes previos si corresponde.
-   */
+  get bloquesFiltrados(): BloqueHorario[] {
+    if (this.filtroJornada === 'TODAS') {
+      return this.bloquesHorarios;
+    }
+    return this.bloquesHorarios.filter((b) =>
+      b.jornada.toUpperCase().includes(this.filtroJornada)
+    );
+  }
+
+  filtrarReservasAdmin(reservas: ReservaClase[]): ReservaClase[] {
+    if (this.filtroEstadoAdmin === 'TODAS') {
+      return reservas;
+    }
+    return reservas.filter((r) => r.estado === this.filtroEstadoAdmin);
+  }
+
+  obtenerNombreServicio(servicios: ServicioClase[] | null, id: string): string {
+    if (!servicios) {
+      return 'Clase Guerrilla Box';
+    }
+    return servicios.find((s) => s.id === id)?.nombre ?? 'Clase Guerrilla Box';
+  }
+
+  obtenerFinBloque(inicio: string): string {
+    return this.bloquesHorarios.find((b) => b.inicio === inicio)?.fin ?? '';
+  }
+
   irAVista(vista: VistaActiva): void {
     this.vistaActual = vista;
   }
 
-  /**
-   * Preselecciona una clase desde el catálogo y lleva al usuario a reservar.
-   */
   seleccionarClaseParaReservar(servicioId: string): void {
     this.servicioSeleccionadoId = servicioId;
     this.reservaForm.patchValue({ servicioId });
-    this.irAVista('reservar');
+    this.irAVista('disponibilidad');
   }
 
-  /**
-   * Preselecciona fecha y hora desde disponibilidad y lleva a reservar.
-   */
   seleccionarBloqueParaReservar(fecha: string, inicio: string): void {
     this.reservaForm.patchValue({ fecha, inicio });
     this.irAVista('reservar');
   }
 
-  /**
-   * Envía el formulario de reserva y muestra el resultado de validación.
-   */
-  onSubmitReserva(): void {
+  async onSubmitReserva(): Promise<void> {
     if (this.reservaForm.invalid) {
       this.mostrarMensaje('Completa todos los campos obligatorios de la reserva.', true);
       return;
     }
 
     const { servicioId, fecha, inicio } = this.reservaForm.value;
-    const res = this.reservaService.crearReserva(servicioId, fecha, inicio);
+    const res = await this.reservaService.crearReserva(servicioId, fecha, inicio);
     this.mostrarMensaje(res.mensaje, !res.ok);
 
     if (res.ok) {
@@ -143,62 +159,61 @@ export class App implements OnInit {
     }
   }
 
-  /**
-   * Cancela una reserva activa del atleta y reintegra su crédito.
-   */
-  onCancelarReserva(reservaId: string): void {
-    const res = this.reservaService.cancelarReserva(reservaId);
+  async onCancelarReserva(reservaId: string): Promise<void> {
+    const res = await this.reservaService.cancelarReserva(reservaId);
     this.mostrarMensaje(res.mensaje, !res.ok);
   }
 
-  /**
-   * Actualiza estado de reserva desde administración (ATENDIDA o CANCELADA).
-   */
-  onCambiarEstadoAdmin(reservaId: string, estado: 'ATENDIDA' | 'CANCELADA'): void {
-    const res = this.reservaService.cambiarEstadoDesdeAdmin(reservaId, estado);
+  async onCambiarEstadoAdmin(reservaId: string, estado: 'ATENDIDA' | 'CANCELADA'): Promise<void> {
+    const res = await this.reservaService.cambiarEstadoDesdeAdmin(reservaId, estado);
     this.mostrarMensaje(res.mensaje, !res.ok);
   }
 
-  /**
-   * Procesa el inicio de sesión con rol CLIENTE o ADMIN.
-   */
-  onSubmitAcceso(): void {
-    if (this.accesoForm.invalid) {
-      this.mostrarMensaje('Ingresa un correo electrónico válido.', true);
-      return;
-    }
-
-    const { email, rol } = this.accesoForm.value;
-    const res = this.authService.iniciarSesion(email, rol);
+  async onRenovarPlanAdmin(): Promise<void> {
+    const res = await this.authService.renovarPlanMensual();
     this.reservaService.recalcularCreditosUsuarioActivo();
     this.mostrarMensaje(res.mensaje, !res.ok);
   }
 
-  /**
-   * Registra un nuevo atleta con rol CLIENTE.
-   */
-  onSubmitRegistro(): void {
-    if (this.registroForm.invalid) {
-      this.mostrarMensaje('Completa nombre, correo y créditos iniciales (>= 1).', true);
+  async onSubmitAcceso(): Promise<void> {
+    if (this.accesoForm.invalid) {
+      this.mostrarMensaje('Ingresa un correo electrónico válido y tu contraseña (mín. 6 caracteres).', true);
       return;
     }
 
-    const { nombre, email, creditosMensuales } = this.registroForm.value;
-    const res = this.authService.registrarCliente(nombre, email, creditosMensuales);
+    const { email, password, rol } = this.accesoForm.value;
+    const res = await this.authService.iniciarSesion(email, password, rol);
+    this.reservaService.recalcularCreditosUsuarioActivo();
     this.mostrarMensaje(res.mensaje, !res.ok);
+
+    if (res.ok) {
+      this.irAVista('catalogo');
+    }
   }
 
-  /**
-   * Agrega una nueva clase al catálogo desde administración.
-   */
-  onSubmitNuevaClase(): void {
+  async onSubmitRegistro(): Promise<void> {
+    if (this.registroForm.invalid) {
+      this.mostrarMensaje('Completa nombre, correo y una contraseña de al menos 6 caracteres.', true);
+      return;
+    }
+
+    const { nombre, email, password } = this.registroForm.value;
+    const res = await this.authService.registrarCliente(nombre, email, password);
+    this.mostrarMensaje(res.mensaje, !res.ok);
+
+    if (res.ok) {
+      this.irAVista('catalogo');
+    }
+  }
+
+  async onSubmitNuevaClase(): Promise<void> {
     if (this.nuevaClaseForm.invalid) {
       this.mostrarMensaje('Ingresa nombre y descripción para la nueva clase.', true);
       return;
     }
 
     const { nombre, descripcion } = this.nuevaClaseForm.value;
-    const res = this.reservaService.agregarServicio(nombre, descripcion);
+    const res = await this.reservaService.agregarServicio(nombre, descripcion);
     this.mostrarMensaje(res.mensaje, !res.ok);
 
     if (res.ok) {
