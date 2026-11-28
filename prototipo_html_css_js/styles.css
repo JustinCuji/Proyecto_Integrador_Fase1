@@ -1,0 +1,492 @@
+/* ==========================================================================
+   GUERRILLA BOX - PROTOTIPO INICIAL (HTML + CSS + JS)
+   Estilos base, identidad visual (negro, rojo, blanco), accesibilidad y diseño adaptable.
+   ========================================================================== */
+
+/* 1. VARIABLES DE COLOR Y BORDES (Identidad Guerrilla Box + estados) */
+:root {
+  --bg-page: #0e0e10;
+  --bg-panel: #16161a;
+  --bg-card: #1f1f25;
+  --border-subtle: #2e2e38;
+  --text-main: #f5f5f7;
+  --text-muted: #b3b3bf;
+  --accent-red: #c8102e;
+  --accent-red-hover: #a60c24;
+  --white: #ffffff;
+  --ok-bg: rgba(34, 197, 94, 0.14);
+  --ok-text: #4ade80;
+  --warn-bg: rgba(245, 158, 11, 0.16);
+  --warn-text: #fbbf24;
+  --err-bg: rgba(239, 68, 68, 0.16);
+  --err-text: #f87171;
+  --radius: 10px;
+}
+
+/* 2. RESET GENERAL Y ACCESIBILIDAD DE TECLADO */
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  background-color: var(--bg-page);
+  color: var(--text-main);
+  line-height: 1.5;
+}
+
+/* Resalta claramente el elemento enfocado al navegar con tabulador (teclado) */
+:focus-visible {
+  outline: 3px solid #ff4d67;
+  outline-offset: 2px;
+}
+
+.container {
+  width: min(1140px, 92%);
+  margin: 0 auto;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* 3. ENCABEZADO Y NAVEGACIÓN PRINCIPAL */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: rgba(14, 14, 16, 0.95);
+  border-bottom: 2px solid var(--accent-red);
+  backdrop-filter: blur(8px);
+}
+
+.topbar-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.85rem 0;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: stretch;
+  text-decoration: none;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-size: 1.2rem;
+}
+
+.brand-main {
+  background: var(--white);
+  color: #0e0e10;
+  padding: 0.25rem 0.55rem;
+}
+
+.brand-sub {
+  background: var(--accent-red);
+  color: var(--white);
+  padding: 0.25rem 0.55rem;
+}
+
+.main-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.main-nav a {
+  color: var(--text-main);
+  text-decoration: none;
+  font-size: 0.92rem;
+  padding: 0.4rem 0.65rem;
+  border-radius: 6px;
+}
+
+.main-nav a:hover {
+  background: var(--bg-card);
+  color: var(--white);
+}
+
+.main-nav a.btn-nav {
+  background: var(--accent-red);
+  color: var(--white);
+  font-weight: 600;
+}
+
+/* 4. PORTADA / HERO (Contexto, horarios de 06:00-10:00 y 16:00-21:00, y 15 cupos) */
+.hero {
+  margin-top: 1.75rem;
+  padding: 2rem;
+  border-radius: var(--radius);
+  background: linear-gradient(135deg, #1b1b21 0%, #2a0c12 100%);
+  border: 1px solid var(--border-subtle);
+}
+
+.badge {
+  display: inline-block;
+  margin: 0 0 0.75rem;
+  padding: 0.3rem 0.65rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  background: var(--accent-red);
+  color: var(--white);
+  border-radius: 4px;
+}
+
+.hero h1 {
+  margin: 0 0 0.6rem;
+  font-size: clamp(1.6rem, 3.5vw, 2.4rem);
+  line-height: 1.2;
+}
+
+.hero-desc {
+  margin: 0 0 1.25rem;
+  color: var(--text-muted);
+  max-width: 72ch;
+}
+
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+/* 5. BOTONES Y MENSAJES DE RETROALIMENTACIÓN (Éxito, aviso, error) */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.6rem 1.05rem;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  font-size: 0.92rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.btn-sm {
+  padding: 0.38rem 0.7rem;
+  font-size: 0.82rem;
+}
+
+.btn-primary {
+  background: var(--accent-red);
+  color: var(--white);
+}
+
+.btn-primary:hover {
+  background: var(--accent-red-hover);
+}
+
+.btn-outline {
+  background: transparent;
+  color: var(--white);
+  border-color: var(--border-subtle);
+}
+
+.btn-outline:hover {
+  border-color: var(--white);
+  background: var(--bg-card);
+}
+
+.alert {
+  margin-top: 1.25rem;
+  padding: 0.9rem 1.1rem;
+  border-radius: var(--radius);
+  border: 1px solid transparent;
+  font-weight: 500;
+}
+
+.alert-ok {
+  background: var(--ok-bg);
+  color: var(--ok-text);
+  border-color: rgba(74, 222, 128, 0.35);
+}
+
+.alert-warn {
+  background: var(--warn-bg);
+  color: var(--warn-text);
+  border-color: rgba(251, 191, 36, 0.35);
+}
+
+.alert-err {
+  background: var(--err-bg);
+  color: var(--err-text);
+  border-color: rgba(248, 113, 113, 0.35);
+}
+
+/* 6. CONTENEDORES DE SECCIÓN / PANELES */
+.panel {
+  margin-top: 1.75rem;
+  padding: 1.5rem;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius);
+}
+
+.panel-header h2 {
+  margin: 0 0 0.3rem;
+  font-size: 1.35rem;
+}
+
+.panel-header p {
+  margin: 0 0 1.2rem;
+  color: var(--text-muted);
+}
+
+/* 7. CATÁLOGO DE CLASES Y DETALLE */
+.cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 1rem;
+}
+
+.service-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.8rem;
+  padding: 1.1rem;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius);
+}
+
+.service-card h3 {
+  margin: 0 0 0.35rem;
+  font-size: 1.08rem;
+}
+
+.service-card p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.detail-box {
+  margin-top: 1.25rem;
+  padding: 1.15rem;
+  background: var(--bg-card);
+  border-left: 4px solid var(--accent-red);
+  border-radius: 8px;
+}
+
+.meta-list {
+  margin: 0.5rem 0 1rem;
+  padding-left: 1.2rem;
+  color: var(--text-muted);
+}
+
+/* 8. FORMULARIOS (Filtros, reserva, login/registro y administración) */
+.inline-form,
+.grid-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 1rem;
+  align-items: end;
+}
+
+.two-cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  gap: 1.25rem;
+}
+
+.card-form {
+  padding: 1.15rem;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius);
+}
+
+.card-form h3 {
+  margin: 0 0 0.9rem;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-bottom: 0.85rem;
+}
+
+.inline-form .form-group,
+.grid-form .form-group {
+  margin-bottom: 0;
+}
+
+label {
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+input,
+select {
+  width: 100%;
+  padding: 0.55rem 0.7rem;
+  border-radius: 7px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-page);
+  color: var(--text-main);
+  font-size: 0.92rem;
+}
+
+/* 9. DISPONIBILIDAD Y BLOQUES HORARIOS DE 1 HORA */
+.schedule-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 1.25rem;
+  margin-top: 1.2rem;
+}
+
+.schedule-columns h3 {
+  margin: 0 0 0.75rem;
+  font-size: 1.05rem;
+  border-bottom: 1px solid var(--border-subtle);
+  padding-bottom: 0.4rem;
+}
+
+.slots-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.slot-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.7rem 0.9rem;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+}
+
+.slot-time {
+  font-weight: 700;
+}
+
+.slot-cupos {
+  font-size: 0.84rem;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  background: var(--ok-bg);
+  color: var(--ok-text);
+}
+
+.slot-full {
+  background: var(--err-bg);
+  color: var(--err-text);
+}
+
+/* 10. RESUMEN DE CRÉDITOS DEL ATLETA */
+.credits-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0.85rem;
+  margin-bottom: 1.15rem;
+}
+
+.stat-box {
+  padding: 0.85rem 1rem;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+}
+
+.stat-label {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.stat-value {
+  font-size: 1.35rem;
+  font-weight: 800;
+}
+
+/* 11. TABLAS Y ESTADOS DE RESERVA (CONFIRMADA, CANCELADA, ATENDIDA) */
+.table-wrapper {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+th,
+td {
+  text-align: left;
+  padding: 0.7rem 0.75rem;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+th {
+  color: var(--text-muted);
+  font-weight: 700;
+  background: var(--bg-card);
+}
+
+.status-pill {
+  display: inline-block;
+  padding: 0.2rem 0.55rem;
+  border-radius: 6px;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.st-CONFIRMADA {
+  background: var(--ok-bg);
+  color: var(--ok-text);
+}
+
+.st-CANCELADA {
+  background: var(--err-bg);
+  color: var(--err-text);
+}
+
+.st-ATENDIDA {
+  background: var(--warn-bg);
+  color: var(--warn-text);
+}
+
+.badge-count {
+  margin: 0.85rem 0;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.divider {
+  margin: 1.6rem 0;
+  border: 0;
+  border-top: 1px solid var(--border-subtle);
+}
+
+/* 12. PIE DE PÁGINA */
+.footer {
+  margin-top: 2.5rem;
+  padding: 1.5rem 0;
+  border-top: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  font-size: 0.88rem;
+  text-align: center;
+}
+
+.footer p {
+  margin: 0.2rem 0;
+}

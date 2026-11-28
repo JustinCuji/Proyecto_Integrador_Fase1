@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Guerrilla Box | Plataforma de Reservas CrossFit</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a href="#catalogo" class="brand" aria-label="Inicio Guerrilla Box">
+        <span class="brand-main">GUERRILLA</span>
+        <span class="brand-sub">BOX</span>
+      </a>
+
+      <nav aria-label="Navegación principal" class="main-nav">
+        <a href="#catalogo">Catálogo</a>
+        <a href="#disponibilidad">Disponibilidad</a>
+        <a href="#reservar">Reservar</a>
+        <a href="#mis-reservas">Mis Reservas</a>
+        <a href="#admin">Administración</a>
+        <a href="#acceso" class="btn-nav">Acceso</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Banner principal -->
+    <section class="hero" aria-labelledby="hero-title">
+      <p class="badge">GUALACEO, ECUADOR · ZONA HORARIA AMERICA/GUAYAQUIL (UTC-5)</p>
+      <h1 id="hero-title">Entrena con disciplina. Reserva tu cupo en Guerrilla Box.</h1>
+      <p class="hero-desc">
+        Clases de <strong>1 hora</strong> con máximo <strong>15 cupos por horario</strong>.
+        Franjas matutinas (<strong>06:00 a 10:00</strong>) y vespertinas (<strong>16:00 a 21:00</strong>).
+      </p>
+      <div class="hero-actions">
+        <a href="#disponibilidad" class="btn btn-primary">Ver horarios disponibles</a>
+        <a href="#acceso" class="btn btn-outline">Iniciar sesión / Registro</a>
+      </div>
+    </section>
+
+    <!-- Mensajes globales de retroalimentación accesible -->
+    <div id="global-alert" class="alert hidden" role="status" aria-live="polite"></div>
+
+    <!-- 1. CATÁLOGO Y DETALLE DE SERVICIOS -->
+    <section id="catalogo" class="panel" aria-labelledby="catalogo-title">
+      <div class="panel-header">
+        <h2 id="catalogo-title">1. Catálogo de Clases (Duración: 60 min)</h2>
+        <p>Selecciona una clase para consultar su detalle y disponibilidad.</p>
+      </div>
+      <div id="servicios-grid" class="cards-grid"></div>
+
+      <article id="detalle-servicio" class="detail-box hidden" aria-live="polite">
+        <h3 id="detalle-nombre">Detalle de clase</h3>
+        <p id="detalle-descripcion"></p>
+        <ul class="meta-list">
+          <li><strong>Duración:</strong> 60 minutos (1 hora)</li>
+          <li><strong>Capacidad por bloque:</strong> 15 puestos / cupos</li>
+          <li><strong>Franjas activas:</strong> 06:00–10:00 y 16:00–21:00 (UTC-5)</li>
+        </ul>
+        <button type="button" id="btn-ir-disponibilidad" class="btn btn-primary">
+          Consultar disponibilidad de esta clase
+        </button>
+      </article>
+    </section>
+
+    <!-- 2. DISPONIBILIDAD POR FECHA Y FRANJA HORARIA -->
+    <section id="disponibilidad" class="panel" aria-labelledby="disp-title">
+      <div class="panel-header">
+        <h2 id="disp-title">2. Disponibilidad de Horarios (15 cupos por hora)</h2>
+        <p>Consulta cupos libres por fecha y bloque horario antes de reservar.</p>
+      </div>
+
+      <form id="form-filtro-disp" class="inline-form">
+        <div class="form-group">
+          <label for="disp-fecha">Fecha de clase</label>
+          <input type="date" id="disp-fecha" required />
+        </div>
+        <div class="form-group">
+          <label for="disp-servicio">Clase</label>
+          <select id="disp-servicio"></select>
+        </div>
+      </form>
+
+      <div class="schedule-columns">
+        <div>
+          <h3>Jornada Mañana (06:00 - 10:00)</h3>
+          <div id="slots-manana" class="slots-list"></div>
+        </div>
+        <div>
+          <h3>Jornada Tarde / Noche (16:00 - 21:00)</h3>
+          <div id="slots-tarde" class="slots-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. FORMULARIO DE RESERVA -->
+    <section id="reservar" class="panel" aria-labelledby="reservar-title">
+      <div class="panel-header">
+        <h2 id="reservar-title">3. Confirmar Reserva de Clase</h2>
+        <p id="estado-creditos-banner">Cargando estado de mensualidad y créditos...</p>
+      </div>
+
+      <form id="form-reserva" class="grid-form" novalidate>
+        <div class="form-group">
+          <label for="res-servicio">Clase a reservar</label>
+          <select id="res-servicio" required></select>
+        </div>
+
+        <div class="form-group">
+          <label for="res-fecha">Fecha (futura)</label>
+          <input type="date" id="res-fecha" required />
+        </div>
+
+        <div class="form-group">
+          <label for="res-bloque">Bloque horario (1 hora)</label>
+          <select id="res-bloque" required></select>
+        </div>
+
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">Confirmar Reserva (-1 Crédito)</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- 4. MIS RESERVAS Y CONTROL DE CRÉDITOS -->
+    <section id="mis-reservas" class="panel" aria-labelledby="mis-reservas-title">
+      <div class="panel-header">
+        <h2 id="mis-reservas-title">4. Mis Reservas y Créditos Mensuales</h2>
+        <p>
+          Cada reserva consume <strong>1 crédito</strong>. Además, los días transcurridos de tu mensualidad
+          sin reserva descuentan <strong>1 crédito diario</strong>.
+        </p>
+      </div>
+
+      <div class="credits-summary" id="credits-summary"></div>
+
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>Fecha</th>
+              <th>Horario</th>
+              <th>Clase</th>
+              <th>Puesto Asignado</th>
+              <th>Estado</th>
+              <th>Acción</th>
+            </tr>
+          </thead>
+          <tbody id="tabla-mis-reservas"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 5. ACCESO Y REGISTRO (SIMULACIÓN PREVIA A FIREBASE AUTH) -->
+    <section id="acceso" class="panel" aria-labelledby="acceso-title">
+      <div class="panel-header">
+        <h2 id="acceso-title">5. Acceso de Atletas y Administración</h2>
+        <p>El registro público crea cuentas con rol <strong>CLIENTE</strong>.</p>
+      </div>
+
+      <div class="two-cols">
+        <form id="form-login" class="card-form">
+          <h3>Iniciar Sesión</h3>
+          <div class="form-group">
+            <label for="login-email">Correo electrónico</label>
+            <input type="email" id="login-email" value="atleta@guerrillabox.ec" required />
+          </div>
+          <div class="form-group">
+            <label for="login-rol">Perfil de demostración</label>
+            <select id="login-rol">
+              <option value="CLIENTE">Cliente / Atleta (Juan Pérez)</option>
+              <option value="ADMIN">Administrador / Head Coach</option>
+            </select>
+          </div>
+          <button type="submit" class="btn btn-primary">Ingresar</button>
+        </form>
+
+        <form id="form-registro" class="card-form">
+          <h3>Registro de Nuevo Atleta</h3>
+          <div class="form-group">
+            <label for="reg-nombre">Nombre completo</label>
+            <input type="text" id="reg-nombre" placeholder="Ej. María Gómez" required />
+          </div>
+          <div class="form-group">
+            <label for="reg-email">Correo electrónico</label>
+            <input type="email" id="reg-email" placeholder="maria@ejemplo.com" required />
+          </div>
+          <div class="form-group">
+            <label for="reg-creditos">Créditos iniciales del mes</label>
+            <input type="number" id="reg-creditos" min="1" max="31" value="20" required />
+          </div>
+          <button type="submit" class="btn btn-outline">Crear cuenta Cliente</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- 6. PANEL DE ADMINISTRACIÓN -->
+    <section id="admin" class="panel" aria-labelledby="admin-title">
+      <div class="panel-header">
+        <h2 id="admin-title">6. Panel de Administración — Lista por Clase y Gestión</h2>
+        <p>Consulta los atletas inscritos por fecha y bloque horario (máx. 15 cupos) y gestiona servicios.</p>
+      </div>
+
+      <div class="inline-form">
+        <div class="form-group">
+          <label for="admin-fecha">Filtrar fecha</label>
+          <input type="date" id="admin-fecha" />
+        </div>
+        <div class="form-group">
+          <label for="admin-bloque">Filtrar horario</label>
+          <select id="admin-bloque"></select>
+        </div>
+      </div>
+
+      <p id="admin-cupo-contador" class="badge-count"></p>
+
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>Puesto</th>
+              <th>Atleta</th>
+              <th>Clase</th>
+              <th>Horario</th>
+              <th>Estado</th>
+              <th>Gestión Admin</th>
+            </tr>
+          </thead>
+          <tbody id="tabla-admin-reservas"></tbody>
+        </table>
+      </div>
+
+      <hr class="divider" />
+
+      <h3>Crear / Activar Servicios</h3>
+      <form id="form-nuevo-servicio" class="inline-form">
+        <div class="form-group">
+          <label for="srv-nombre">Nombre de la clase</label>
+          <input type="text" id="srv-nombre" placeholder="Ej. Gymnastics & Core" required />
+        </div>
+        <div class="form-group">
+          <label for="srv-desc">Descripción</label>
+          <input type="text" id="srv-desc" placeholder="Descripción breve de 1 hora" required />
+        </div>
+        <button type="submit" class="btn btn-primary">Agregar Clase (60 min)</button>
+      </form>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <p><strong>GUERRILLA BOX</strong> · Gualaceo, Azuay, Ecuador (America/Guayaquil UTC-5)</p>
+      <p>Proyecto Integrador Fase I — Justin Cuji &amp; Daniel · UPS Cuenca</p>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
