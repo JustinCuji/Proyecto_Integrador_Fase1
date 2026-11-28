@@ -1,59 +1,49 @@
-# GuerrillaBoxApp
+# Guerrilla Box — Plataforma Web de Servicios y Reservas (Fase I)
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.2.7.
+Aplicación web desarrollada en **Angular** con autenticación y persistencia en **Firebase** (`guerrillabox`) para la gestión de servicios, disponibilidad y reservas de un box/centro deportivo enfocado en entrenamiento funcional y WODs, correspondiente a la **Fase I** del proyecto integrador de *Programación y Plataformas Web* (Universidad Politécnica Salesiana — Sede Cuenca).
 
-## Development server
+## Contexto y Propósito
 
-To start a local development server, run:
+Centraliza el catálogo de servicios y puestos/recursos reservables, la consulta de horarios y la gestión de reservas persistentes en **Cloud Firestore**, evitando registros manuales dispersos y cruces de horarios.
 
-```bash
-ng serve
-```
+- **Proyecto Firebase:** `guerrillabox`
+- **Colecciones principales en Firestore:** `usuarios` y `reservas` (además de servicios/disponibilidad según el módulo activo).
+- **Estado actual de la aplicación:** La compilación de producción (`npx ng build`) genera el paquete en `dist/guerrilla-box-app` y la conexión con Firebase Authentication y Cloud Firestore está operativa para registro, inicio de sesión y persistencia de reservas.
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+## Alcance Funcional Actual
 
-## Code scaffolding
+### Roles y Flujos
+- **Visitante:** Explora servicios y disponibilidad; puede registrarse o iniciar sesión para realizar reservas.
+- **Cliente (Atleta):**
+  - Registro público (asigna perfil de cliente y créditos iniciales configurados, por ejemplo 20 créditos).
+  - Inicio y cierre de sesión con Firebase Authentication.
+  - Consulta de servicios, selección de recurso/puesto y horario, creación de reservas y gestión de sus reservas.
+- **Administrador:**
+  - Gestión administrativa de servicios, disponibilidad y reservas desde la aplicación.
 
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+### Estructura de Datos Observada en Firestore (`reservas`)
+Cada documento de reserva persiste información vinculada al usuario y al turno, por ejemplo:
+- `clienteId`: identificador del usuario que realiza la reserva.
+- `clienteNombre` y `clienteEmail`: datos identificativos del cliente (por ejemplo, `atleta1` / `atleta@guerrillabox.ec`).
+- `servicioId`: identificador del servicio reservado (por ejemplo, `srv-wod`).
+- `puesto`: recurso o espacio asignado (por ejemplo, `Puesto #01`).
+- `fecha`, `inicio` y `fin`: fecha y franja horaria de la reserva (por ejemplo, `2026-11-28`, `06:00` a `07:00`).
+- `estado`: estado del registro (por ejemplo, `CONFIRMADA`, `CANCELADA`, `ATENDIDA`).
 
-```bash
-ng generate component component-name
-```
+## Tecnologías Utilizadas
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+- **Frontend:** Angular y TypeScript, HTML5, CSS3.
+- **Backend / Persistencia / Autenticación (Fase I):** Firebase Authentication y Cloud Firestore.
+- **Control de versiones y despliegue:** Git / GitHub y plataforma de alojamiento web `[completar: URL de despliegue]`.
 
-```bash
-ng generate --help
-```
+## Requisitos Previos
 
-## Building
+- **Node.js** y **npm** instalados (versiones compatibles con el proyecto Angular utilizado en clase).
+- Acceso a un proyecto de Firebase configurado con **Authentication** (proveedor de correo/contraseña habilitado) y **Cloud Firestore**.
 
-To build the project run:
+## Instalación y Ejecución Local
 
-```bash
-ng build
-```
-
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
-
-## Running unit tests
-
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
-
-```bash
-ng test
-```
-
-## Running end-to-end tests
-
-For end-to-end (e2e) testing, run:
-
-```bash
-ng e2e
-```
-
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
-
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+1. Clonar el repositorio y entrar al directorio de la aplicación:
+   ```bash
+   git clone [completar: URL_DEL_REPOSITORIO]
+   cd guerrilla-box-app
