@@ -1,18 +1,30 @@
 /* ==========================================================================
    GUERRILLA BOX - PROTOTIPO INICIAL (HTML + CSS + JS)
-   Lógica de negocio del dominio CrossFit (Gualaceo, UTC-5):
-   - Clases de 1 hora (60 min) con 15 cupos/puestos por bloque horario.
-   - Franjas: 06:00-10:00 y 16:00-21:00.
-   - Créditos mensuales: resta 1 crédito por reserva confirmada y también
-     descuenta 1 crédito por día transcurrido sin reserva.
-   - Estados de reserva: CONFIRMADA, CANCELADA, ATENDIDA.
+   Archivo: app.js
+   Propósito: Simular de forma interactiva el flujo completo de gestión de
+   clases, cupos, créditos mensuales y reservas para el box de CrossFit
+   "Guerrilla Box" en Gualaceo, Ecuador, antes de trasladar la solución a
+   Angular y Cloud Firestore en los siguientes pasos de la Fase I.
+
+   Reglas de negocio implementadas en este prototipo:
+   1. Zona horaria oficial: America/Guayaquil (UTC-5).
+   2. Cada clase dura 60 minutos (1 hora) y tiene un tope de 15 cupos/puestos.
+   3. Franjas horarias permitidas: mañana (06:00 a 10:00) y tarde/noche (16:00 a 21:00).
+   4. Créditos mensuales: cada reserva confirmada consume 1 crédito; además, se
+      descuenta 1 crédito por cada día transcurrido sin reserva dentro del ciclo.
+      Si el saldo llega a 0, se bloquean nuevas reservas.
+   5. Estados de reserva: CONFIRMADA, CANCELADA y ATENDIDA.
    ========================================================================== */
 
+// --------------------------------------------------------------------------
 // 1. CONFIGURACIÓN GENERAL Y BLOQUES HORARIOS DE 1 HORA
+// Centralizamos aquí los parámetros del negocio para evitar repetir números
+// mágicos en distintas funciones y facilitar su migración a Angular.
+// --------------------------------------------------------------------------
 const CONFIG = {
-  timezone: "America/Guayaquil",
-  cuposPorClase: 15,
-  duracionMinutos: 60,
+  timezone: "America/Guayaquil", // Zona horaria de Gualaceo (UTC-5)
+  cuposPorClase: 15,             // Máximo de 15 atletas/puestos por bloque de 1 hora
+  duracionMinutos: 60,           // Cada clase dura exactamente 1 hora (60 min)
   bloquesManana: [
     { inicio: "06:00", fin: "07:00" },
     { inicio: "07:00", fin: "08:00" },
@@ -28,20 +40,25 @@ const CONFIG = {
   ]
 };
 
+// Unimos ambos arreglos en una sola lista de 9 bloques diarios de 1 hora
 const TODOS_LOS_BLOQUES = [...CONFIG.bloquesManana, ...CONFIG.bloquesTarde];
 
-// 2. ESTADO INICIAL DE DATOS FICTICIOS (Servicios, Atletas y Reservas)
+// --------------------------------------------------------------------------
+// 2. ESTADO INICIAL DE DATOS FICTICIOS (Servicios, Atleta y Reservas)
+// Representa los datos de prueba en memoria para validar la interfaz y las
+// reglas antes de conectar Cloud Firestore en el Paso 6.
+// --------------------------------------------------------------------------
 const state = {
-  rolActual: "CLIENTE",
+  rolActual: "CLIENTE", // Roles previstos en el dominio: CLIENTE y ADMIN
   usuarioActivo: {
     id: "usr-1",
     nombre: "Juan Pérez",
     email: "atleta@guerrillabox.ec",
     rol: "CLIENTE",
-    creditosTotales: 24,
-    creditosPorReserva: 0,
-    descuentoDiasSinReserva: 2, // Días transcurridos sin reserva en el ciclo actual
-    creditosDisponibles: 22
+    creditosTotales: 24,          // Créditos asignados en el plan mensual
+    creditosPorReserva: 0,        // Se calcula dinámicamente según reservas activas/atendidas
+    descuentoDiasSinReserva: 2,   // Créditos descontados por días transcurridos sin reserva
+    creditosDisponibles: 22       // Saldo final disponible para reservar
   },
   servicios: [
     {
@@ -80,7 +97,7 @@ const state = {
       clienteNombre: "Juan Pérez",
       servicioId: "srv-wod",
       servicioNombre: "CrossFit WOD",
-      fecha: obtenerFechaHoyGuayaquil(),
+      fecha: obtenerFechaHoyGuayaquil(), // Fecha actual en zona horaria de Gualaceo
       inicio: "18:00",
       fin: "19:00",
       puesto: "Puesto #01",
@@ -89,7 +106,17 @@ const state = {
   ]
 };
 
+// --------------------------------------------------------------------------
 // 3. UTILIDADES DE FECHA, HORA Y MENSAJES ACCESIBLES
+// Garantizan que todas las validaciones de fecha usen la zona horaria de
+// Gualaceo y que el usuario reciba retroalimentación clara y visible.
+// --------------------------------------------------------------------------
+
+/**
+ * Obtiene la fecha actual en formato YYYY-MM-DD forzada a la zona horaria
+ * "America/Guayaquil" (UTC-5), evitando desfases por la configuración local
+ * del sistema operativo o del navegador.
+ */
 function obtenerFechaHoyGuayaquil() {
   const partes = new Intl.DateTimeFormat("en-CA", {
     timeZone: CONFIG.timezone,
@@ -104,27 +131,54 @@ function obtenerFechaHoyGuayaquil() {
   return `${y}-${m}-${d}`;
 }
 
+/**
+ * Muestra un mensaje de estado en el contenedor #global-alert.
+ * @param {string} mensaje - Texto explicativo para el usuario.
+ * @param {"ok"|"warn"|"err"} tipo - Estilo visual según éxito, advertencia o error.
+ */
 function mostrarAlerta(mensaje, tipo = "ok") {
   const alerta = document.getElementById("global-alert");
   alerta.textContent = mensaje;
   alerta.className = `alert alert-${tipo}`;
 }
 
+/**
+ * Verifica si una fecha (YYYY-MM-DD) es anterior al día de hoy en Gualaceo.
+ * Si es anterior, se considera pasada y no se permite reservar en ella.
+ */
 function esFechaPasada(fechaStr) {
   return fechaStr < obtenerFechaHoyGuayaquil();
 }
 
+/**
+ * Comprueba que la hora de inicio seleccionada corresponda a uno de los
+ * bloques autorizados de 1 hora (06:00-10:00 o 16:00-21:00).
+ */
 function esBloqueValido(inicioStr) {
   return TODOS_LOS_BLOQUES.some((b) => b.inicio === inicioStr);
 }
 
+// --------------------------------------------------------------------------
 // 4. REGLAS DE CUPOS (MÁX. 15) Y CRÉDITOS MENSUALES
+// Aquí se concentra la lógica central del dominio: controlar que no se
+// superen los 15 cupos por hora, asignar un puesto libre y calcular los
+// créditos restantes del atleta.
+// --------------------------------------------------------------------------
+
+/**
+ * Devuelve todas las reservas en estado CONFIRMADA para una fecha y hora exactas.
+ * Solo las reservas CONFIRMADA ocupan cupo en la clase.
+ */
 function reservasActivasEnBloque(fechaStr, inicioStr) {
   return state.reservas.filter(
     (r) => r.fecha === fechaStr && r.inicio === inicioStr && r.estado === "CONFIRMADA"
   );
 }
 
+/**
+ * Busca el primer puesto disponible del #01 al #15 en el bloque horario
+ * indicado. Si los 15 puestos están ocupados, retorna null.
+ */
 function asignarSiguientePuestoLibre(fechaStr, inicioStr) {
   const ocupados = new Set(reservasActivasEnBloque(fechaStr, inicioStr).map((r) => r.puesto));
   for (let i = 1; i <= CONFIG.cuposPorClase; i++) {
@@ -134,6 +188,12 @@ function asignarSiguientePuestoLibre(fechaStr, inicioStr) {
   return null;
 }
 
+/**
+ * Recalcula los créditos del atleta activo:
+ * - Resta 1 crédito por cada reserva suya que no esté CANCELADA.
+ * - Resta los créditos acumulados por días transcurridos sin reserva.
+ * - Nunca permite que el saldo baje de 0.
+ */
 function recalcularCreditosUsuario() {
   const u = state.usuarioActivo;
   const reservasConsumidas = state.reservas.filter(
@@ -145,7 +205,16 @@ function recalcularCreditosUsuario() {
   u.creditosDisponibles = Math.max(0, restante);
 }
 
+// --------------------------------------------------------------------------
 // 5. RENDERIZADO DE CATÁLOGO, DISPONIBILIDAD, RESERVAS Y ADMIN
+// Estas funciones toman el estado actual (`state`) y actualizan el DOM
+// (las tarjetas, bloques de horario, resumen de créditos y tablas).
+// --------------------------------------------------------------------------
+
+/**
+ * Pinta las tarjetas de clases activas en la sección #catalogo y enlaza
+ * el botón "Ver detalle" de cada una.
+ */
 function renderCatalogo() {
   const grid = document.getElementById("servicios-grid");
   grid.innerHTML = "";
@@ -175,6 +244,10 @@ function renderCatalogo() {
   });
 }
 
+/**
+ * Muestra el cuadro de detalle de la clase elegida y permite saltar
+ * directamente a consultar su disponibilidad.
+ */
 function mostrarDetalleServicio(servicioId) {
   const srv = state.servicios.find((s) => s.id === servicioId);
   if (!srv) return;
@@ -191,6 +264,10 @@ function mostrarDetalleServicio(servicioId) {
   box.classList.remove("hidden");
 }
 
+/**
+ * Carga las opciones de clases activas y los bloques horarios de 1 hora
+ * en los `<select>` de disponibilidad, reserva y administración.
+ */
 function llenarSelectoresServiciosYBloques() {
   const activos = state.servicios.filter((s) => s.activo);
   const selectDispSrv = document.getElementById("disp-servicio");
@@ -216,6 +293,11 @@ function llenarSelectoresServiciosYBloques() {
   if (!selectAdminBloque.innerHTML) selectAdminBloque.innerHTML = opcionesBloques;
 }
 
+/**
+ * Renderiza los bloques de 1 hora de la mañana (06:00-10:00) y de la tarde
+ * (16:00-21:00) para la fecha seleccionada, mostrando cuántos de los 15 cupos
+ * siguen libres y habilitando o bloqueando el botón de reserva.
+ */
 function renderDisponibilidad() {
   const fecha = document.getElementById("disp-fecha").value || obtenerFechaHoyGuayaquil();
   const mananaCont = document.getElementById("slots-manana");
@@ -242,6 +324,7 @@ function renderDisponibilidad() {
       contenedor.appendChild(item);
     });
 
+    // Al pulsar "Reservar" en un bloque libre, precarga fecha y hora en el formulario
     contenedor.querySelectorAll("[data-slot]:not([disabled])").forEach((btn) => {
       btn.addEventListener("click", () => {
         document.getElementById("res-fecha").value = fecha;
@@ -255,6 +338,11 @@ function renderDisponibilidad() {
   pintarLista(CONFIG.bloquesTarde, tardeCont);
 }
 
+/**
+ * Actualiza el banner de créditos, las tarjetas resumen del plan mensual y la
+ * tabla "Mis Reservas" del atleta activo, permitiendo cancelar reservas futuras
+ * que estén en estado CONFIRMADA.
+ */
 function renderCreditosYMisReservas() {
   recalcularCreditosUsuario();
   const u = state.usuarioActivo;
@@ -303,6 +391,11 @@ function renderCreditosYMisReservas() {
   });
 }
 
+/**
+ * Renderiza la vista administrativa para una fecha y bloque de 1 hora:
+ * muestra cuántos atletas de los 15 cupos están confirmados, la lista de
+ * inscritos y los botones para marcar como ATENDIDA o CANCELAR.
+ */
 function renderAdmin() {
   const fecha = document.getElementById("admin-fecha").value || obtenerFechaHoyGuayaquil();
   const inicio = document.getElementById("admin-bloque").value || "06:00";
@@ -353,10 +446,16 @@ function renderAdmin() {
   });
 }
 
+// --------------------------------------------------------------------------
 // 6. ACCIONES DE RESERVA, CANCELACIÓN Y ADMINISTRACIÓN
+// Registra los eventos de los formularios y ejecuta las validaciones antes
+// de modificar el estado o mostrar mensajes al usuario.
+// --------------------------------------------------------------------------
 function registrarEventos() {
+  // Refresca la disponibilidad cada vez que cambia fecha o clase en el filtro
   document.getElementById("form-filtro-disp").addEventListener("change", renderDisponibilidad);
 
+  // Envío del formulario de reserva: valida fecha, bloque, créditos, duplicados y cupos (15)
   document.getElementById("form-reserva").addEventListener("submit", (e) => {
     e.preventDefault();
     recalcularCreditosUsuario();
@@ -420,6 +519,7 @@ function registrarEventos() {
     actualizarTodo();
   });
 
+  // Simulación de inicio de sesión cambiando rol de demostración (CLIENTE / ADMIN)
   document.getElementById("form-login").addEventListener("submit", (e) => {
     e.preventDefault();
     const email = document.getElementById("login-email").value.trim();
@@ -430,6 +530,7 @@ function registrarEventos() {
     actualizarTodo();
   });
 
+  // Registro público: siempre crea un usuario con rol CLIENTE y sus créditos iniciales
   document.getElementById("form-registro").addEventListener("submit", (e) => {
     e.preventDefault();
     const nombre = document.getElementById("reg-nombre").value.trim();
@@ -456,6 +557,7 @@ function registrarEventos() {
     actualizarTodo();
   });
 
+  // Alta rápida de una nueva clase de 60 minutos desde el panel de administración
   document.getElementById("form-nuevo-servicio").addEventListener("submit", (e) => {
     e.preventDefault();
     const nombre = document.getElementById("srv-nombre").value.trim();
@@ -475,10 +577,16 @@ function registrarEventos() {
     actualizarTodo();
   });
 
+  // Actualiza la lista de atletas por fecha y hora en administración
   document.getElementById("admin-fecha").addEventListener("change", renderAdmin);
   document.getElementById("admin-bloque").addEventListener("change", renderAdmin);
 }
 
+/**
+ * Cancela una reserva confirmada: pasa su estado a CANCELADA, libera el cupo
+ * en ese bloque horario y permite que recalcularCreditosUsuario() devuelva
+ * el crédito descontado por esa reserva.
+ */
 function cancelarReserva(reservaId) {
   const res = state.reservas.find((r) => r.id === reservaId);
   if (!res || res.estado !== "CONFIRMADA") return;
@@ -488,6 +596,9 @@ function cancelarReserva(reservaId) {
   actualizarTodo();
 }
 
+/**
+ * Cambia el estado de una reserva desde administración (ATENDIDA o CANCELADA).
+ */
 function cambiarEstadoAdmin(reservaId, nuevoEstado) {
   const res = state.reservas.find((r) => r.id === reservaId);
   if (!res || res.estado !== "CONFIRMADA") return;
@@ -497,6 +608,10 @@ function cambiarEstadoAdmin(reservaId, nuevoEstado) {
   actualizarTodo();
 }
 
+/**
+ * Re-renderiza todas las vistas para mantener sincronizados los selectores,
+ * el catálogo, los 15 cupos por bloque, los créditos y las tablas.
+ */
 function actualizarTodo() {
   llenarSelectoresServiciosYBloques();
   renderCatalogo();
@@ -505,7 +620,11 @@ function actualizarTodo() {
   renderAdmin();
 }
 
+// --------------------------------------------------------------------------
 // 7. ARRANQUE INICIAL
+// Inicializa las fechas con el día de hoy en Gualaceo, registra eventos y
+// dibuja la aplicación en cuanto carga el HTML.
+// --------------------------------------------------------------------------
 document.addEventListener("DOMContentLoaded", () => {
   const hoy = obtenerFechaHoyGuayaquil();
   document.getElementById("disp-fecha").value = hoy;
