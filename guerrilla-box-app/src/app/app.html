@@ -1,306 +1,464 @@
 <!-- ==========================================================================
      GUERRILLA BOX - APLICACIÓN ANGULAR (FASE I)
      Archivo: src/app/app.html
-     Propósito: Estructura funcional de vistas para el box "Guerrilla Box"
-     (Gualaceo, Ecuador - America/Guayaquil). Sin estilos decorativos pesados
-     para facilitar la personalización visual posterior.
+     Propósito: Plantilla deportiva de box de CrossFit (blanco, negro y rojo)
+     para "Guerrilla Box" (Gualaceo, Ecuador - America/Guayaquil).
      ========================================================================== -->
 
-<header>
-  <div>
-    <strong>GUERRILLA BOX</strong> — CrossFit &amp; Entrenamiento Funcional (Gualaceo · UTC-5)
-  </div>
+<div class="box-shell">
+  <header class="topbar">
+    <div class="container topbar-main">
+      <div class="brand-block">
+        <span class="brand-tag">GUALACEO · UTC-5</span>
+        <div class="brand-title">
+          <span class="brand-white">GUERRILLA</span>
+          <span class="brand-red">BOX</span>
+        </div>
+        <span class="brand-sub">CROSSFIT &amp; ENTRENAMIENTO FUNCIONAL</span>
+      </div>
 
-  <!-- Navegación principal entre las vistas de Fase I -->
-  <nav aria-label="Navegación principal">
-    <button type="button" (click)="irAVista('catalogo')">Catálogo</button>
-    <button type="button" (click)="irAVista('disponibilidad')">Disponibilidad</button>
-    <button type="button" (click)="irAVista('reservar')">Reservar</button>
-    <button type="button" (click)="irAVista('mis-reservas')">Mis Reservas</button>
-    <button type="button" (click)="irAVista('acceso')">Acceso / Registro</button>
-    <button type="button" (click)="irAVista('admin')">Administración</button>
-  </nav>
-
-  <!-- Resumen de sesión y créditos del atleta activo -->
-  <div *ngIf="usuario$ | async as usuario">
-    <span>Atleta: <strong>{{ usuario.nombre }}</strong></span> |
-    <span>Rol: <strong>{{ usuario.rol }}</strong></span> |
-    <span>Créditos disponibles: <strong>{{ usuario.creditosDisponibles }}</strong></span>
-    <span>(Plan: {{ usuario.creditosMensuales }} · Usados reservas: {{ usuario.creditosUsadosReserva }} · Desc. días sin reserva: {{ usuario.descuentoDiasSinReserva }})</span>
-  </div>
-</header>
-
-<hr />
-
-<!-- Banner de retroalimentación de validaciones y acciones -->
-<section *ngIf="mensajeFeedback" aria-live="polite">
-  <p>
-    <strong>{{ esErrorFeedback ? 'Aviso / Error:' : 'Confirmación:' }}</strong>
-    {{ mensajeFeedback }}
-  </p>
-  <hr />
-</section>
-
-<main>
-  <!-- 1. VISTA CATÁLOGO DE CLASES (60 min · máx. 15 cupos) -->
-  <section *ngIf="vistaActual === 'catalogo'">
-    <h1>Catálogo de Clases — Guerrilla Box</h1>
-    <p>
-      Todas las clases tienen duración de <strong>{{ reservaService.DURACION_MINUTOS }} minutos</strong>,
-      capacidad máxima de <strong>{{ reservaService.CUPOS_POR_CLASE }} cupos</strong> y horarios en
-      franjas de mañana (06:00–10:00) y tarde/noche (16:00–21:00).
-    </p>
-
-    <div *ngIf="servicios$ | async as servicios">
-      <article *ngFor="let srv of servicios">
-        <h2>{{ srv.nombre }}</h2>
-        <p>{{ srv.descripcion }}</p>
-        <p>
-          Duración: {{ srv.duracionMinutos }} min |
-          Cupo máximo: {{ srv.cuposMaximos }} atletas |
-          Estado: {{ srv.activo ? 'Activa' : 'Inactiva' }}
-        </p>
-        <button type="button" (click)="seleccionarClaseParaReservar(srv.id)">
-          Reservar esta clase
+      <!-- Navegación principal entre las vistas de Fase I -->
+      <nav class="main-nav" aria-label="Navegación principal">
+        <button
+          type="button"
+          class="nav-btn"
+          [class.is-active]="vistaActual === 'catalogo'"
+          (click)="irAVista('catalogo')"
+        >
+          Catálogo
         </button>
-        <hr />
-      </article>
+        <button
+          type="button"
+          class="nav-btn"
+          [class.is-active]="vistaActual === 'disponibilidad'"
+          (click)="irAVista('disponibilidad')"
+        >
+          Disponibilidad
+        </button>
+        <button
+          type="button"
+          class="nav-btn"
+          [class.is-active]="vistaActual === 'reservar'"
+          (click)="irAVista('reservar')"
+        >
+          Reservar
+        </button>
+        <button
+          type="button"
+          class="nav-btn"
+          [class.is-active]="vistaActual === 'mis-reservas'"
+          (click)="irAVista('mis-reservas')"
+        >
+          Mis Reservas
+        </button>
+        <button
+          type="button"
+          class="nav-btn"
+          [class.is-active]="vistaActual === 'acceso'"
+          (click)="irAVista('acceso')"
+        >
+          Acceso / Registro
+        </button>
+        <button
+          type="button"
+          class="nav-btn"
+          [class.is-active]="vistaActual === 'admin'"
+          (click)="irAVista('admin')"
+        >
+          Administración
+        </button>
+      </nav>
+    </div>
+
+    <!-- Resumen de sesión y créditos del atleta activo -->
+    <div class="status-strip" *ngIf="usuario$ | async as usuario">
+      <div class="container status-inner">
+        <div class="status-item">
+          <span class="status-label">ATLETA</span>
+          <strong class="status-val">{{ usuario.nombre }}</strong>
+        </div>
+        <div class="status-item">
+          <span class="status-label">ROL</span>
+          <span class="badge-rol" [class.badge-admin]="usuario.rol === 'ADMIN'">
+            {{ usuario.rol }}
+          </span>
+        </div>
+        <div class="status-item credits-highlight">
+          <span class="status-label">CRÉDITOS DISPONIBLES</span>
+          <strong class="credits-num">{{ usuario.creditosDisponibles }}</strong>
+        </div>
+        <div class="status-breakdown">
+          Plan: <strong>{{ usuario.creditosMensuales }}</strong> ·
+          Usados reservas: <strong>{{ usuario.creditosUsadosReserva }}</strong> ·
+          Desc. días sin reserva: <strong>{{ usuario.descuentoDiasSinReserva }}</strong>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Banner de retroalimentación de validaciones y acciones -->
+  <section class="container" *ngIf="mensajeFeedback" aria-live="polite">
+    <div class="alert-box" [class.is-error]="esErrorFeedback" [class.is-ok]="!esErrorFeedback">
+      <strong>{{ esErrorFeedback ? 'BLOQUEO / AVISO:' : 'CONFIRMADO:' }}</strong>
+      <span>{{ mensajeFeedback }}</span>
     </div>
   </section>
 
-  <!-- 2. VISTA DISPONIBILIDAD POR FECHA Y BLOQUE HORARIO (15 CUPOS) -->
-  <section *ngIf="vistaActual === 'disponibilidad'">
-    <h1>Disponibilidad de Cupos por Bloque (1 Hora)</h1>
-    <p>Fecha actual en Gualaceo (America/Guayaquil): <strong>{{ fechaHoy }}</strong></p>
+  <main class="container main-content">
+    <!-- 1. VISTA CATÁLOGO DE CLASES (60 min · máx. 15 cupos) -->
+    <section class="panel" *ngIf="vistaActual === 'catalogo'">
+      <div class="section-head">
+        <span class="section-kicker">PROGRAMACIÓN OFICIAL</span>
+        <h1>Catálogo de Clases — Guerrilla Box</h1>
+        <p class="section-lead">
+          Todas las clases tienen duración de <strong>{{ reservaService.DURACION_MINUTOS }} minutos</strong>,
+          capacidad máxima de <strong>{{ reservaService.CUPOS_POR_CLASE }} cupos</strong> y horarios en
+          franjas de mañana (06:00–10:00) y tarde/noche (16:00–21:00).
+        </p>
+      </div>
 
-    <label for="fechaDisp">Seleccionar fecha: </label>
-    <input id="fechaDisp" type="date" [(ngModel)]="fechaConsulta" [ngModelOptions]="{standalone: true}" />
-
-    <table border="1">
-      <thead>
-        <tr>
-          <th>Jornada</th>
-          <th>Bloque (1 hora)</th>
-          <th>Ocupados</th>
-          <th>Cupos libres (de 15)</th>
-          <th>Acción</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr *ngFor="let bloque of bloquesHorarios">
-          <td>{{ bloque.jornada }}</td>
-          <td>{{ bloque.inicio }} – {{ bloque.fin }}</td>
-          <td>{{ reservaService.contarOcupadosEnBloque(fechaConsulta, bloque.inicio) }}</td>
-          <td>{{ reservaService.obtenerCuposLibres(fechaConsulta, bloque.inicio) }}</td>
-          <td>
+      <div class="classes-grid" *ngIf="servicios$ | async as servicios">
+        <article class="class-card" *ngFor="let srv of servicios">
+          <div class="class-card-top">
+            <span class="pill-red">{{ srv.duracionMinutos }} MIN</span>
+            <span class="pill-outline">MÁX. {{ srv.cuposMaximos }} CUPOS</span>
+          </div>
+          <h2>{{ srv.nombre }}</h2>
+          <p class="class-desc">{{ srv.descripcion }}</p>
+          <div class="class-footer">
+            <span class="state-text">{{ srv.activo ? '● ACTIVA' : '○ INACTIVA' }}</span>
             <button
               type="button"
-              [disabled]="reservaService.obtenerCuposLibres(fechaConsulta, bloque.inicio) === 0 || reservaService.esFechaPasada(fechaConsulta)"
-              (click)="seleccionarBloqueParaReservar(fechaConsulta, bloque.inicio)"
+              class="btn-primary"
+              (click)="seleccionarClaseParaReservar(srv.id)"
             >
-              Reservar bloque
+              Reservar esta clase
             </button>
-          </td>
-        </tr>
-      </tbody>
-    </table>
-  </section>
+          </div>
+        </article>
+      </div>
+    </section>
 
-  <!-- 3. VISTA RESERVAR CLASE -->
-  <section *ngIf="vistaActual === 'reservar'">
-    <h1>Reservar Clase en Guerrilla Box</h1>
-    <p>
-      Cada reserva confirmada ocupa 1 de los 15 cupos y descuenta <strong>1 crédito</strong>.
-      Cancelar una reserva libera el cupo y reintegra el crédito de esa reserva.
-    </p>
-
-    <form [formGroup]="reservaForm" (ngSubmit)="onSubmitReserva()">
-      <div>
-        <label for="srvSelect">Clase / Servicio: </label>
-        <select id="srvSelect" formControlName="servicioId">
-          <option *ngFor="let srv of (servicios$ | async)" [value]="srv.id">
-            {{ srv.nombre }} (60 min · máx. 15 cupos)
-          </option>
-        </select>
+    <!-- 2. VISTA DISPONIBILIDAD POR FECHA Y BLOQUE HORARIO (15 CUPOS) -->
+    <section class="panel" *ngIf="vistaActual === 'disponibilidad'">
+      <div class="section-head">
+        <span class="section-kicker">CONTROL DE AFORO · 15 CUPOS</span>
+        <h1>Disponibilidad de Cupos por Bloque (1 Hora)</h1>
+        <p class="section-lead">
+          Fecha actual en Gualaceo (America/Guayaquil): <strong>{{ fechaHoy }}</strong>
+        </p>
       </div>
 
-      <div>
-        <label for="fechaRes">Fecha (America/Guayaquil): </label>
-        <input id="fechaRes" type="date" formControlName="fecha" />
+      <div class="filter-bar">
+        <label for="fechaDisp">Seleccionar fecha:</label>
+        <input
+          id="fechaDisp"
+          type="date"
+          class="input-control"
+          [(ngModel)]="fechaConsulta"
+          [ngModelOptions]="{standalone: true}"
+        />
       </div>
 
-      <div>
-        <label for="bloqueSelect">Bloque horario (1 hora): </label>
-        <select id="bloqueSelect" formControlName="inicio">
-          <option *ngFor="let b of bloquesHorarios" [value]="b.inicio">
-            {{ b.jornada }} — {{ b.inicio }} a {{ b.fin }} ({{ reservaService.obtenerCuposLibres(reservaForm.get('fecha')?.value, b.inicio) }} cupos libres)
-          </option>
-        </select>
+      <div class="table-wrap">
+        <table class="box-table">
+          <thead>
+            <tr>
+              <th>Jornada</th>
+              <th>Bloque (1 hora)</th>
+              <th>Ocupados</th>
+              <th>Cupos libres (de 15)</th>
+              <th>Acción</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let bloque of bloquesHorarios">
+              <td><span class="jornada-tag">{{ bloque.jornada }}</span></td>
+              <td class="mono-time">{{ bloque.inicio }} – {{ bloque.fin }}</td>
+              <td>{{ reservaService.contarOcupadosEnBloque(fechaConsulta, bloque.inicio) }}</td>
+              <td>
+                <strong
+                  [class.low-spots]="reservaService.obtenerCuposLibres(fechaConsulta, bloque.inicio) <= 3"
+                >
+                  {{ reservaService.obtenerCuposLibres(fechaConsulta, bloque.inicio) }}
+                </strong>
+              </td>
+              <td>
+                <button
+                  type="button"
+                  class="btn-primary btn-sm"
+                  [disabled]="reservaService.obtenerCuposLibres(fechaConsulta, bloque.inicio) === 0 || reservaService.esFechaPasada(fechaConsulta)"
+                  (click)="seleccionarBloqueParaReservar(fechaConsulta, bloque.inicio)"
+                >
+                  Reservar bloque
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 3. VISTA RESERVAR CLASE -->
+    <section class="panel" *ngIf="vistaActual === 'reservar'">
+      <div class="section-head">
+        <span class="section-kicker">ASIGNACIÓN DE PUESTO</span>
+        <h1>Reservar Clase en Guerrilla Box</h1>
+        <p class="section-lead">
+          Cada reserva confirmada ocupa 1 de los 15 cupos y descuenta <strong>1 crédito</strong>.
+          Cancelar una reserva libera el cupo y reintegra el crédito de esa reserva.
+        </p>
       </div>
 
-      <div>
-        <button type="submit">Confirmar reserva</button>
-      </div>
-    </form>
-  </section>
-
-  <!-- 4. VISTA MIS RESERVAS Y CRÉDITOS -->
-  <section *ngIf="vistaActual === 'mis-reservas'">
-    <h1>Mis Reservas y Créditos Mensuales</h1>
-
-    <div *ngIf="usuario$ | async as usuario">
-      <p>
-        Créditos mensuales: <strong>{{ usuario.creditosMensuales }}</strong> |
-        Descontados por reservas: <strong>{{ usuario.creditosUsadosReserva }}</strong> |
-        Descontados por días sin reserva: <strong>{{ usuario.descuentoDiasSinReserva }}</strong> |
-        <strong>Disponibles: {{ usuario.creditosDisponibles }}</strong>
-      </p>
-    </div>
-
-    <table border="1" *ngIf="reservas$ | async as reservas">
-      <thead>
-        <tr>
-          <th>Código</th>
-          <th>Clase</th>
-          <th>Fecha</th>
-          <th>Horario</th>
-          <th>Puesto</th>
-          <th>Estado</th>
-          <th>Acción</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr *ngFor="let r of reservas">
-          <td>{{ r.id }}</td>
-          <td>{{ r.servicioNombre }}</td>
-          <td>{{ r.fecha }}</td>
-          <td>{{ r.inicio }} – {{ r.fin }}</td>
-          <td>{{ r.puesto }}</td>
-          <td>{{ r.estado }}</td>
-          <td>
-            <button
-              *ngIf="r.estado === 'CONFIRMADA'"
-              type="button"
-              (click)="onCancelarReserva(r.id)"
-            >
-              Cancelar reserva
-            </button>
-            <span *ngIf="r.estado !== 'CONFIRMADA'">—</span>
-          </td>
-        </tr>
-      </tbody>
-    </table>
-  </section>
-
-  <!-- 5. VISTA ACCESO Y REGISTRO PÚBLICO -->
-  <section *ngIf="vistaActual === 'acceso'">
-    <h1>Acceso y Registro de Atletas</h1>
-
-    <h2>Iniciar sesión / Cambiar rol de prueba</h2>
-    <form [formGroup]="accesoForm" (ngSubmit)="onSubmitAcceso()">
-      <div>
-        <label for="loginEmail">Correo electrónico: </label>
-        <input id="loginEmail" type="email" formControlName="email" />
-      </div>
-      <div>
-        <label for="loginRol">Rol de sesión: </label>
-        <select id="loginRol" formControlName="rol">
-          <option value="CLIENTE">CLIENTE</option>
-          <option value="ADMIN">ADMIN</option>
-        </select>
-      </div>
-      <div>
-        <button type="submit">Ingresar</button>
-      </div>
-    </form>
-
-    <hr />
-
-    <h2>Registro público (siempre crea rol CLIENTE)</h2>
-    <form [formGroup]="registroForm" (ngSubmit)="onSubmitRegistro()">
-      <div>
-        <label for="regNombre">Nombre completo: </label>
-        <input id="regNombre" type="text" formControlName="nombre" />
-      </div>
-      <div>
-        <label for="regEmail">Correo electrónico: </label>
-        <input id="regEmail" type="email" formControlName="email" />
-      </div>
-      <div>
-        <label for="regCreditos">Créditos mensuales iniciales: </label>
-        <input id="regCreditos" type="number" formControlName="creditosMensuales" min="1" />
-      </div>
-      <div>
-        <button type="submit">Registrar atleta (CLIENTE)</button>
-      </div>
-    </form>
-  </section>
-
-  <!-- 6. VISTA ADMINISTRACIÓN (GESTIÓN DE RESERVAS Y CLASES) -->
-  <section *ngIf="vistaActual === 'admin'">
-    <h1>Panel de Administración — Guerrilla Box</h1>
-
-    <div *ngIf="!authService.esAdmin()">
-      <p>
-        Actualmente estás operando en modo <strong>CLIENTE</strong>. Para ejecutar acciones
-        administrativas (marcar asistencia como <code>ATENDIDA</code> o agregar clases), cambia
-        tu rol a <strong>ADMIN</strong> en la pestaña <em>Acceso / Registro</em>.
-      </p>
-    </div>
-
-    <div *ngIf="authService.esAdmin()">
-      <h2>Agregar nueva clase al catálogo (60 min · máx. 15 cupos)</h2>
-      <form [formGroup]="nuevaClaseForm" (ngSubmit)="onSubmitNuevaClase()">
-        <div>
-          <label for="claseNombre">Nombre de la clase: </label>
-          <input id="claseNombre" type="text" formControlName="nombre" />
+      <form class="box-form" [formGroup]="reservaForm" (ngSubmit)="onSubmitReserva()">
+        <div class="form-row">
+          <label for="srvSelect">Clase / Servicio</label>
+          <select id="srvSelect" class="input-control" formControlName="servicioId">
+            <option *ngFor="let srv of (servicios$ | async)" [value]="srv.id">
+              {{ srv.nombre }} (60 min · máx. 15 cupos)
+            </option>
+          </select>
         </div>
-        <div>
-          <label for="claseDesc">Descripción: </label>
-          <input id="claseDesc" type="text" formControlName="descripcion" />
+
+        <div class="form-row">
+          <label for="fechaRes">Fecha (America/Guayaquil)</label>
+          <input id="fechaRes" type="date" class="input-control" formControlName="fecha" />
         </div>
-        <div>
-          <button type="submit">Agregar clase</button>
+
+        <div class="form-row">
+          <label for="bloqueSelect">Bloque horario (1 hora)</label>
+          <select id="bloqueSelect" class="input-control" formControlName="inicio">
+            <option *ngFor="let b of bloquesHorarios" [value]="b.inicio">
+              {{ b.jornada }} — {{ b.inicio }} a {{ b.fin }} ({{ reservaService.obtenerCuposLibres(reservaForm.get('fecha')?.value, b.inicio) }} cupos libres)
+            </option>
+          </select>
+        </div>
+
+        <div class="form-actions">
+          <button type="submit" class="btn-primary">Confirmar reserva</button>
         </div>
       </form>
+    </section>
 
-      <hr />
+    <!-- 4. VISTA MIS RESERVAS Y CRÉDITOS -->
+    <section class="panel" *ngIf="vistaActual === 'mis-reservas'">
+      <div class="section-head">
+        <span class="section-kicker">HISTORIAL DE SESIONES</span>
+        <h1>Mis Reservas y Créditos Mensuales</h1>
+      </div>
 
-      <h2>Control de asistencia y estados de reservas</h2>
-      <table border="1" *ngIf="reservas$ | async as reservas">
-        <thead>
-          <tr>
-            <th>Atleta</th>
-            <th>Clase</th>
-            <th>Fecha</th>
-            <th>Bloque</th>
-            <th>Puesto</th>
-            <th>Estado</th>
-            <th>Acciones admin</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr *ngFor="let r of reservas">
-            <td>{{ r.clienteNombre }}</td>
-            <td>{{ r.servicioNombre }}</td>
-            <td>{{ r.fecha }}</td>
-            <td>{{ r.inicio }} – {{ r.fin }}</td>
-            <td>{{ r.puesto }}</td>
-            <td>{{ r.estado }}</td>
-            <td>
-              <ng-container *ngIf="r.estado === 'CONFIRMADA'">
-                <button type="button" (click)="onCambiarEstadoAdmin(r.id, 'ATENDIDA')">
-                  Marcar ATENDIDA
+      <div class="kpi-strip" *ngIf="usuario$ | async as usuario">
+        <div class="kpi-card">
+          <span>PLAN MENSUAL</span>
+          <strong>{{ usuario.creditosMensuales }}</strong>
+        </div>
+        <div class="kpi-card">
+          <span>USADOS RESERVAS</span>
+          <strong>{{ usuario.creditosUsadosReserva }}</strong>
+        </div>
+        <div class="kpi-card">
+          <span>DESC. DÍAS SIN RESERVA</span>
+          <strong>{{ usuario.descuentoDiasSinReserva }}</strong>
+        </div>
+        <div class="kpi-card kpi-accent">
+          <span>DISPONIBLES</span>
+          <strong>{{ usuario.creditosDisponibles }}</strong>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="box-table" *ngIf="reservas$ | async as reservas">
+          <thead>
+            <tr>
+              <th>Código</th>
+              <th>Clase</th>
+              <th>Fecha</th>
+              <th>Horario</th>
+              <th>Puesto</th>
+              <th>Estado</th>
+              <th>Acción</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let r of reservas">
+              <td class="mono-time">{{ r.id }}</td>
+              <td><strong>{{ r.servicioNombre }}</strong></td>
+              <td class="mono-time">{{ r.fecha }}</td>
+              <td class="mono-time">{{ r.inicio }} – {{ r.fin }}</td>
+              <td><span class="puesto-badge">{{ r.puesto }}</span></td>
+              <td>
+                <span
+                  class="status-pill"
+                  [class.st-confirmada]="r.estado === 'CONFIRMADA'"
+                  [class.st-cancelada]="r.estado === 'CANCELADA'"
+                  [class.st-atendida]="r.estado === 'ATENDIDA'"
+                >
+                  {{ r.estado }}
+                </span>
+              </td>
+              <td>
+                <button
+                  *ngIf="r.estado === 'CONFIRMADA'"
+                  type="button"
+                  class="btn-danger btn-sm"
+                  (click)="onCancelarReserva(r.id)"
+                >
+                  Cancelar reserva
                 </button>
-                <button type="button" (click)="onCambiarEstadoAdmin(r.id, 'CANCELADA')">
-                  Cancelar
-                </button>
-              </ng-container>
-              <span *ngIf="r.estado !== 'CONFIRMADA'">Sin acciones pendientes</span>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-  </section>
-</main>
+                <span *ngIf="r.estado !== 'CONFIRMADA'" class="muted-dash">—</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 5. VISTA ACCESO Y REGISTRO PÚBLICO -->
+    <section class="panel" *ngIf="vistaActual === 'acceso'">
+      <div class="section-head">
+        <span class="section-kicker">CUENTAS Y ROLES</span>
+        <h1>Acceso y Registro de Atletas</h1>
+      </div>
+
+      <div class="two-cols">
+        <div class="sub-panel">
+          <h2>Iniciar sesión / Cambiar rol de prueba</h2>
+          <form class="box-form" [formGroup]="accesoForm" (ngSubmit)="onSubmitAcceso()">
+            <div class="form-row">
+              <label for="loginEmail">Correo electrónico</label>
+              <input id="loginEmail" type="email" class="input-control" formControlName="email" />
+            </div>
+            <div class="form-row">
+              <label for="loginRol">Rol de sesión</label>
+              <select id="loginRol" class="input-control" formControlName="rol">
+                <option value="CLIENTE">CLIENTE</option>
+                <option value="ADMIN">ADMIN</option>
+              </select>
+            </div>
+            <div class="form-actions">
+              <button type="submit" class="btn-primary">Ingresar</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="sub-panel">
+          <h2>Registro público (siempre crea rol CLIENTE)</h2>
+          <form class="box-form" [formGroup]="registroForm" (ngSubmit)="onSubmitRegistro()">
+            <div class="form-row">
+              <label for="regNombre">Nombre completo</label>
+              <input id="regNombre" type="text" class="input-control" formControlName="nombre" />
+            </div>
+            <div class="form-row">
+              <label for="regEmail">Correo electrónico</label>
+              <input id="regEmail" type="email" class="input-control" formControlName="email" />
+            </div>
+            <div class="form-row">
+              <label for="regCreditos">Créditos mensuales iniciales</label>
+              <input
+                id="regCreditos"
+                type="number"
+                class="input-control"
+                formControlName="creditosMensuales"
+                min="1"
+              />
+            </div>
+            <div class="form-actions">
+              <button type="submit" class="btn-secondary">Registrar atleta (CLIENTE)</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. VISTA ADMINISTRACIÓN (GESTIÓN DE RESERVAS Y CLASES) -->
+    <section class="panel" *ngIf="vistaActual === 'admin'">
+      <div class="section-head">
+        <span class="section-kicker">GESTIÓN OPERATIVA DEL BOX</span>
+        <h1>Panel de Administración — Guerrilla Box</h1>
+      </div>
+
+      <div class="alert-box is-error" *ngIf="!authService.esAdmin()">
+        <strong>ACCESO RESTRINGIDO:</strong>
+        <span>
+          Actualmente estás operando en modo <strong>CLIENTE</strong>. Para ejecutar acciones
+          administrativas (marcar asistencia como <code>ATENDIDA</code> o agregar clases), cambia
+          tu rol a <strong>ADMIN</strong> en la pestaña <em>Acceso / Registro</em>.
+        </span>
+      </div>
+
+      <div *ngIf="authService.esAdmin()">
+        <div class="sub-panel admin-create-box">
+          <h2>Agregar nueva clase al catálogo (60 min · máx. 15 cupos)</h2>
+          <form class="box-form" [formGroup]="nuevaClaseForm" (ngSubmit)="onSubmitNuevaClase()">
+            <div class="form-row">
+              <label for="claseNombre">Nombre de la clase</label>
+              <input id="claseNombre" type="text" class="input-control" formControlName="nombre" />
+            </div>
+            <div class="form-row">
+              <label for="claseDesc">Descripción</label>
+              <input id="claseDesc" type="text" class="input-control" formControlName="descripcion" />
+            </div>
+            <div class="form-actions">
+              <button type="submit" class="btn-primary">Agregar clase</button>
+            </div>
+          </form>
+        </div>
+
+        <h2 class="admin-table-title">Control de asistencia y estados de reservas</h2>
+        <div class="table-wrap">
+          <table class="box-table" *ngIf="reservas$ | async as reservas">
+            <thead>
+              <tr>
+                <th>Atleta</th>
+                <th>Clase</th>
+                <th>Fecha</th>
+                <th>Bloque</th>
+                <th>Puesto</th>
+                <th>Estado</th>
+                <th>Acciones admin</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let r of reservas">
+                <td><strong>{{ r.clienteNombre }}</strong></td>
+                <td>{{ r.servicioNombre }}</td>
+                <td class="mono-time">{{ r.fecha }}</td>
+                <td class="mono-time">{{ r.inicio }} – {{ r.fin }}</td>
+                <td><span class="puesto-badge">{{ r.puesto }}</span></td>
+                <td>
+                  <span
+                    class="status-pill"
+                    [class.st-confirmada]="r.estado === 'CONFIRMADA'"
+                    [class.st-cancelada]="r.estado === 'CANCELADA'"
+                    [class.st-atendida]="r.estado === 'ATENDIDA'"
+                  >
+                    {{ r.estado }}
+                  </span>
+                </td>
+                <td class="actions-cell">
+                  <ng-container *ngIf="r.estado === 'CONFIRMADA'">
+                    <button
+                      type="button"
+                      class="btn-ok btn-sm"
+                      (click)="onCambiarEstadoAdmin(r.id, 'ATENDIDA')"
+                    >
+                      Marcar ATENDIDA
+                    </button>
+                    <button
+                      type="button"
+                      class="btn-danger btn-sm"
+                      (click)="onCambiarEstadoAdmin(r.id, 'CANCELADA')"
+                    >
+                      Cancelar
+                    </button>
+                  </ng-container>
+                  <span *ngIf="r.estado !== 'CONFIRMADA'" class="muted-dash">Sin acciones pendientes</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
